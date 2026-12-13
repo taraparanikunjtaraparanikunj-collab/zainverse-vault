@@ -1,0 +1,9 @@
+node_modules/
+dist/
+shots/
+.sites/
+.sites-manifest.json
+*.log
+.DS_Store
+tools/*.mjs
+tools/*.py
