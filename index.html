@@ -28,6 +28,7 @@
     <div class="grain" aria-hidden="true"></div>
     <div class="cursor" aria-hidden="true"></div>
 
+    <!-- ============ LOADER (minecraft opening) ============ -->
     <div class="loader" id="loader" role="status" aria-live="polite">
       <div class="loader__grid" aria-hidden="true"></div>
       <div class="loader__inner">
@@ -48,6 +49,7 @@
       </div>
     </div>
 
+    <!-- ============ NAV ============ -->
     <header class="nav">
       <a class="nav__brand" href="#top">
         <img class="nav__avatar" src="/brand/avatar.jpg" alt="ZainVerse logo" width="64" height="64" />
@@ -86,6 +88,7 @@
     </div>
 
     <main id="top">
+      <!-- ============ HERO ============ -->
       <section class="hero">
         <div class="hero__stickers" aria-hidden="true">
           <span class="sticker sticker--one">100% FREE</span>
@@ -147,6 +150,7 @@
         </div>
       </section>
 
+      <!-- ============ MARQUEE ============ -->
       <div class="marquee" aria-hidden="true">
         <div class="marquee__track">
           <span>MINECRAFT PRESETS</span><b>✦</b>
@@ -157,6 +161,7 @@
         </div>
       </div>
 
+      <!-- ============ FEATURED DROP ============ -->
       <section class="feature" id="feature" hidden>
         <div class="feature__media">
           <span class="feature__flag">SPOTLIGHT</span>
@@ -183,6 +188,7 @@
         </div>
       </section>
 
+      <!-- ============ YOUTUBE BANNERS ============ -->
       <section class="section ytban" id="youtube">
         <div class="section__head">
           <span class="tag">YOUTUBE / WATCH</span>
@@ -240,6 +246,7 @@
         </div>
       </section>
 
+      <!-- ============ VAULT ============ -->
       <section class="section vault" id="vault">
         <div class="section__head">
           <span class="tag">01 / THE VAULT</span>
@@ -261,6 +268,7 @@
         </div>
       </section>
 
+      <!-- ============ CHANNEL ============ -->
       <section class="section channel" id="channel">
         <div class="channel__head">
           <div class="channel__left">
@@ -444,6 +452,7 @@
         </div>
       </section>
 
+      <!-- ============ TOOLS ============ -->
       <section class="section tools" id="tools">
         <div class="section__head section__head--row">
           <div>
@@ -492,6 +501,7 @@
         </ul>
       </section>
 
+      <!-- ============ FAQ ============ -->
       <section class="section faq" id="faq">
         <div class="section__head">
           <h2 class="section__title" data-reveal>FAQ</h2>
@@ -502,6 +512,7 @@
         <div class="faq__list" id="faq-list"></div>
       </section>
 
+      <!-- ============ REVIEWS ============ -->
       <section class="section reviews" id="reviews">
         <div class="section__head">
           <h2 class="section__title" data-reveal>REVIEWS</h2>
@@ -533,9 +544,10 @@
 
     </main>
 
+    <!-- ============ BIG BANNER ============ -->
     <section class="banner" id="banner">
       <div class="banner__media">
-        <img id="banner-img" src="/thumbs/xchFvLChZFc.jpg" alt="" loading="lazy" />
+        <img id="banner-img" src="/thumbs/xchFvLChZFc.jpg" alt="" loading="lazy" onerror="this.src='/thumbs/xchFvLChZFc.jpg'" />
         <span class="banner__stamp" aria-hidden="true">ZAINVERSE</span>
       </div>
       <div class="banner__body">
@@ -550,6 +562,7 @@
       </div>
     </section>
 
+    <!-- ============ FOOTER ============ -->
     <footer class="footer">
       <div class="footer__top">
         <a class="footer__big" href="#top">ZAINVERSE</a>
@@ -574,6 +587,7 @@
       </div>
     </footer>
 
+    <!-- ============ SUBSCRIBE POP-UP ============ -->
     <div class="subpop" id="subpop" hidden>
       <div class="subpop__scrim" data-sub-close></div>
       <div class="subpop__panel" role="dialog" aria-modal="true" aria-labelledby="subpop-title">
@@ -601,18 +615,20 @@
       </div>
     </div>
 
+    <!-- ============ OFFER POP-UP ============ -->
     <div class="subpop offerpop" id="offerpop" hidden>
       <div class="subpop__scrim" data-offer-close></div>
       <div class="subpop__panel" role="dialog" aria-modal="true">
         <button class="subpop__x" data-offer-close aria-label="Close">×</button>
         <span class="offerpop__tag" id="offerpop-tag">FESTIVAL OFFER</span>
-        <h2 class="subpop__title" id="offerpop-title"></h2>
-        <p class="subpop__text" id="offerpop-text"></p>
+        <h2 class="offerpop__title" id="offerpop-title"></h2>
+        <p class="offerpop__text" id="offerpop-text"></p>
         <p class="offerpop__code" id="offerpop-code" hidden></p>
         <a class="btn btn--big" href="#vault" data-offer-close>SEE THE VAULT <span aria-hidden="true">↓</span></a>
       </div>
     </div>
 
+    <!-- ============ MINECRAFT HELP BOT ============ -->
     <button class="helpbot__fab" id="helpbot-open" aria-controls="helpbot">MC HELP</button>
     <section class="helpbot" id="helpbot" hidden aria-label="Minecraft help">
       <header class="helpbot__head">
@@ -629,6 +645,7 @@
       </form>
     </section>
 
+    <!-- ============ PRODUCT SHEET ============ -->
     <div class="modal" id="modal" hidden>
       <div class="modal__scrim" data-close></div>
       <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="modal-title">
@@ -660,6 +677,7 @@
       </div>
     </div>
 
+    <!-- ============ ADMIN ============ -->
     <section class="admin" id="admin" hidden>
       <header class="admin__bar">
         <span class="admin__logo">ZAINVERSE <b>/ ADMIN</b></span>
@@ -669,7 +687,7 @@
       <div class="admin__auth" id="admin-auth" hidden>
         <span class="tag" id="admin-auth-title">SIGN IN</span>
         <p class="admin__note" id="admin-auth-note"></p>
-        <form class="admin__authform" id="admin-auth-form">
+        <form class="admin__auth-form" id="admin-auth-form">
           <input class="field" id="admin-password" type="password" placeholder="Password" autocomplete="current-password" minlength="6" required />
           <button class="btn btn--big" id="admin-submit" type="submit">SIGN IN</button>
           <p class="admin__message" id="admin-message"></p>
@@ -810,7 +828,7 @@
             </div>
           </div>
 
-          <label class="admin__label"><span>DISCORD INVITE LINK</span>
+          <div class="admin__label"><span>DISCORD INVITE LINK</span>
             <input class="field" id="s-discord" placeholder="https://discord.gg/8nf4r9HZM" />
           </label>
 
