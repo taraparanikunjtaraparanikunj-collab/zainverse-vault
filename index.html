@@ -9,10 +9,7 @@
       content="The official Zainverse asset vault. Minecraft presets, overlays and Adobe packs used in every video. Open the vault and download."
     />
     <meta name="theme-color" content="#0e0e0e" />
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23FF0000'/%3E%3Cpath d='M9.5 7.5l7 4.5-7 4.5z' fill='%23ffffff'/%3E%3C/svg%3E"
-    />
+    <link rel="icon" href="/brand/avatar.jpg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -528,7 +525,7 @@
           <span class="admin__label"><span>YOUR REVIEW</span>
             <textarea class="field field--area" id="review-text" rows="3" maxlength="600" required></textarea>
           </span>
-          <span class="admin__label"><span>STARS</span>
+          <span class="admin__label"><span>YOUR STARS</span>
             <select class="field" id="review-stars">
               <option value="5">5</option>
               <option value="4">4</option>
@@ -828,7 +825,7 @@
             </div>
           </div>
 
-          <div class="admin__label"><span>DISCORD INVITE LINK</span>
+          <label class="admin__label"><span>DISCORD INVITE LINK</span>
             <input class="field" id="s-discord" placeholder="https://discord.gg/8nf4r9HZM" />
           </label>
 
@@ -901,7 +898,7 @@
           <label class="admin__label"><span>MESSAGE</span><textarea class="field field--area" id="n-message" rows="4" placeholder="What is new on the site."></textarea></label>
           <label class="admin__label"><span>LINK</span><input class="field" id="n-link" placeholder="https://zainverse-vault-yhxvdh.freebuff.site" /></label>
           <div class="admin__actions">
-            <button class="btn btn--big" type="button" id="admin-send-mail">SEND TO SUBSCRIBERS</button>
+            <button class="btn btn--big" type="submit" id="admin-send-mail">SEND TO SUBSCRIBERS</button>
             <p class="admin__message" id="news-message"></p>
           </div>
         </section>
@@ -935,7 +932,7 @@
               <span>TAGS (COMMA SEPARATED)</span>
               <input class="field" id="f-tags" placeholder="Premiere Pro, Presets, Milestone" />
             </label>
-            <label class="admin__check">
+            <label class="admin__label">
               <input type="checkbox" id="f-exclusive" />
               <span>Featured exclusive (big section after the hero)</span>
             </label>
