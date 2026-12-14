@@ -263,7 +263,7 @@ function applySettings(settings) {
   // brand: name, logo, favicon
   const siteName = settings.siteName || 'ZAINVERSE';
   if (siteName) document.title = siteName + ' — Minecraft Asset Vault';
-  const faviconHref = settings.faviconUrl || "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23FF0000'/%3E%3Cpath d='M9.5 7.5l7 4.5-7 4.5z' fill='%23ffffff'/%3E%3C/svg%3E";
+  const faviconHref = settings.faviconUrl || '/brand/avatar.jpg';
   let fav = document.querySelector('link[rel="icon"]');
   if (!fav) { fav = document.createElement('link'); fav.rel = 'icon'; document.head.appendChild(fav); }
   fav.href = faviconHref;
@@ -273,10 +273,16 @@ function applySettings(settings) {
   if (footerBig) footerBig.textContent = siteName;
   const navBrand = document.querySelector('.nav__brand');
   if (navBrand) {
-    // keep avatar img, replace text node after it
+    // keep avatar img and the /2.0 span; show the site name only once
     [...navBrand.childNodes].forEach((n) => {
-      if (n.nodeType === 3) n.textContent = ' ' + siteName;
+      if (n.nodeType === 3) n.remove();
     });
+    const img = navBrand.querySelector('img');
+    const span = navBrand.querySelector('.nav__brand-sub');
+    const text = document.createTextNode(' ' + siteName);
+    if (span) navBrand.insertBefore(text, span);
+    else if (img && img.nextSibling) navBrand.insertBefore(text, img.nextSibling);
+    else navBrand.appendChild(text);
   }
   const loaderName = document.querySelector('.loader__name');
   if (loaderName) loaderName.textContent = siteName;
@@ -1456,7 +1462,6 @@ function wire() {
       await loadOffers();
       return;
     }
-
     const tog = event.target.closest('[data-offer-toggle]');
     if (tog) {
       const row = tog.closest('[data-offer]');
