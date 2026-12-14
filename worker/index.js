@@ -1,2 +1,10 @@
-/* ZAINVERSE site worker */
-export default {};
+/* ZAINVERSE site worker: static assets + small JSON API + admin session */
+
+const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
+const COOKIE = 'zv_admin';
+const SESSION_DAYS = 30;
+let schemaReady = false;
+
+async function ensureSchema(env) { if (schemaReady) return; await env.DB.batch([ env.DB.prepare('CREATE TABLE IF NOT EXISTS products (id TEXT PRIMARY KEY, title TEXT NOT NULL, tagline TEXT, description TEXT, price INTEGER NOT NULL DEFAULT 0, currency TEXT NOT NULL DEFAULT USD, exclusive INTEGER NOT NULL DEFAULT 0, image TEXT, tags TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS files (id TEXT PRIMARY KEY, product_id TEXT NOT NULL, label TEXT NOT NULL, url TEXT NOT NULL, note TEXT, sort INTEGER NOT NULL DEFAULT 0)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, expires_at TEXT NOT NULL)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS images (id TEXT PRIMARY KEY, data TEXT NOT NULL, created_at TEXT NOT NULL)'), env.DB.prepare('CREATE INDEX IF NOT EXISTS files_product ON files(product_id)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS subscribers (email TEXT PRIMARY KEY, source TEXT, created_at TEXT NOT NULL)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS offers (id TEXT PRIMARY KEY, emoji TEXT, title TEXT NOT NULL, text TEXT, code TEXT, percent INTEGER NOT NULL DEFAULT 0, starts_at TEXT, ends_at TEXT, active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS faq (id TEXT PRIMARY KEY, q TEXT NOT NULL, a TEXT NOT NULL, sort INTEGER NOT NULL DEFAULT 0)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS reviews (id TEXT PRIMARY KEY, name TEXT NOT NULL, text TEXT NOT NULL, stars INTEGER NOT NULL DEFAULT 5, product TEXT, visible INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS mail_log (id TEXT PRIMARY KEY, subject TEXT, sent INTEGER, failed INTEGER, created_at TEXT)') ]); schemaReady = true; }
+
+export default { async fetch(request, env) { return new Response('ok'); } };
