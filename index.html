@@ -687,7 +687,8 @@
         <form class="admin__auth-form" id="admin-auth-form">
           <input class="field" id="admin-password" type="password" placeholder="Password" autocomplete="current-password" minlength="6" required />
           <button class="btn btn--big" id="admin-submit" type="submit">SIGN IN</button>
-          <p class="admin__message" id="admin-message"></p>
+          <button class="btn btn--ghost btn--ghost-dark" id="admin-auth-retry" type="button" hidden>RETRY STATUS CHECK</button>
+          <p class="admin__message" id="admin-message" role="status" aria-live="polite"></p>
         </form>
         <span class="admin__mode" id="admin-mode" hidden>login</span>
       </div>

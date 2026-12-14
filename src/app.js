@@ -651,7 +651,30 @@ function showAdmin(on) {
 }
 
 async function bootAdmin() {
-  const status = await api('/api/admin/status').catch(() => ({ hasPassword: false }));
+  let status;
+  try {
+    status = await api('/api/admin/status');
+    if (typeof status.hasPassword !== 'boolean' || typeof status.signedIn !== 'boolean') {
+      throw new Error('The server returned an invalid sign-in status.');
+    }
+  } catch (error) {
+    state.signedIn = false;
+    $('#admin-auth').hidden = false;
+    $('#admin-logout').hidden = true;
+    $('#admin-app').hidden = true;
+    $('#admin-auth-title').textContent = 'SIGN IN UNAVAILABLE';
+    $('#admin-auth-note').textContent = 'The dashboard could not check its sign-in status. Try again when the server is available.';
+    $('#admin-message').textContent = error.message;
+    $('#admin-password').disabled = true;
+    $('#admin-submit').disabled = true;
+    $('#admin-auth-retry').hidden = false;
+    return;
+  }
+
+  $('#admin-password').disabled = false;
+  $('#admin-submit').disabled = false;
+  $('#admin-auth-retry').hidden = true;
+  $('#admin-message').textContent = '';
   state.signedIn = status.signedIn;
   $('#admin-auth').hidden = status.signedIn;
   $('#admin-logout').hidden = !status.signedIn;
@@ -1425,6 +1448,7 @@ function wire() {
   });
 
   $('#admin-auth-form')?.addEventListener('submit', adminAuth);
+  $('#admin-auth-retry')?.addEventListener('click', bootAdmin);
   $('#admin-form')?.addEventListener('submit', saveProduct);
   $('#admin-logout')?.addEventListener('click', async () => {
     await api('/api/admin/logout', { method: 'POST' }).catch(() => {});
