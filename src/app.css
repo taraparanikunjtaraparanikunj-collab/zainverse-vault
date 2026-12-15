@@ -783,13 +783,22 @@ body.is-locked {
   align-items: start;
 }
 
+.admin__left {
+  grid-column: 1;
+  grid-row: 1;
+  position: sticky;
+  top: 16px;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+
 .admin__tabs {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   gap: 8px;
-  padding-bottom: 12px;
-  border-bottom: 3px solid var(--ink);
+  padding: 10px;
+  border: 3px solid var(--ink);
+  background: var(--paper);
 }
 
 .admin__tab {
@@ -798,6 +807,8 @@ body.is-locked {
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
+  text-align: left;
+  width: 100%;
   padding: 10px 14px;
   border: 3px solid var(--ink);
   background: var(--paper);
@@ -827,8 +838,6 @@ body.is-locked {
 .admin__side {
   border: 3px solid var(--ink);
   background: var(--paper);
-  position: sticky;
-  top: 16px;
 }
 
 .admin__sidehead,
@@ -869,7 +878,7 @@ body.is-locked {
 
 .admin__list {
   display: grid;
-  max-height: 66vh;
+  max-height: 48vh;
   overflow: auto;
 }
 
@@ -1098,8 +1107,13 @@ body.is-locked {
   .admin__app {
     grid-template-columns: 1fr;
   }
-  .admin__side {
+  .admin__left {
     position: static;
+    grid-column: auto;
+    grid-row: auto;
+  }
+  .admin__tabs {
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   }
   .admin {
     padding: 0 14px 40px;
@@ -1220,19 +1234,13 @@ body.is-locked {
   background: var(--paper-2);
   box-shadow: 10px 10px 0 rgba(14, 14, 14, 0.12);
   grid-column: 2;
-  grid-row: 2;
+  grid-row: 1;
   align-content: start;
-}
-
-.admin__side {
-  grid-column: 1;
-  grid-row: 2;
-  align-self: start;
 }
 
 .admin__form {
   grid-column: 2;
-  grid-row: 2;
+  grid-row: 1;
 }
 
 .admin__settings .admin__note {
@@ -1256,7 +1264,6 @@ select.field {
   .banner__media {
     box-shadow: 9px 9px 0 var(--lime);
   }
-  .admin__side,
   .admin__settings,
   .admin__form {
     grid-column: auto;

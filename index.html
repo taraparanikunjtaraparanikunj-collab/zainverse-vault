@@ -696,22 +696,24 @@
       </div>
 
       <div class="admin__app" id="admin-app" hidden>
-        <nav class="admin__tabs" id="admin-tabs" aria-label="Dashboard sections">
-          <button class="admin__tab is-on" type="button" data-tab="products">PRODUCTS</button>
-          <button class="admin__tab" type="button" data-tab="settings">SITE SETTINGS</button>
-          <button class="admin__tab" type="button" data-tab="offers">OFFERS</button>
-          <button class="admin__tab" type="button" data-tab="faq">FAQ</button>
-          <button class="admin__tab" type="button" data-tab="reviews">REVIEWS</button>
-          <button class="admin__tab" type="button" data-tab="email">EMAIL</button>
-          <button class="admin__tab" type="button" data-tab="ai">ASK AI</button>
-        </nav>
+        <aside class="admin__left">
+          <nav class="admin__tabs" id="admin-tabs" aria-label="Dashboard sections">
+            <button class="admin__tab is-on" type="button" data-tab="products">PRODUCTS</button>
+            <button class="admin__tab" type="button" data-tab="settings">SITE SETTINGS</button>
+            <button class="admin__tab" type="button" data-tab="offers">OFFERS</button>
+            <button class="admin__tab" type="button" data-tab="faq">FAQ</button>
+            <button class="admin__tab" type="button" data-tab="reviews">REVIEWS</button>
+            <button class="admin__tab" type="button" data-tab="email">EMAIL</button>
+            <button class="admin__tab" type="button" data-tab="ai">ASK AI</button>
+          </nav>
 
-        <aside class="admin__side" data-pane="products">
-          <div class="admin__sidehead">
-            <span>PRODUCTS</span>
-            <button class="admin__new" id="admin-new">+ NEW</button>
+          <div class="admin__side" data-pane="products">
+            <div class="admin__sidehead">
+              <span>PRODUCTS</span>
+              <button class="admin__new" id="admin-new">+ NEW</button>
+            </div>
+            <div class="admin__list" id="admin-list"></div>
           </div>
-          <div class="admin__list" id="admin-list"></div>
         </aside>
 
         <section class="admin__settings" id="admin-settings" data-pane="settings" hidden>
