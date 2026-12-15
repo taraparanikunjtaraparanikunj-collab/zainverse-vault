@@ -259,6 +259,22 @@ function sameOrigin(request) {
   return origin === new URL(request.url).origin;
 }
 
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+
+function cleanFileName(name) {
+  const base = String(name || 'file')
+    .split(/[\\/]/)
+    .pop()
+    .replace(/[\u0000-\u001f<>:"|?*]/g, '_')
+    .trim();
+  return (base || 'file').slice(0, 120);
+}
+
+function fileDisposition(name) {
+  const ascii = name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+}
+
 function shapeProduct(row, files) {
   return {
     id: row.id,
@@ -626,6 +642,25 @@ async function handleApi(request, env, url) {
     });
   }
 
+  if (path.startsWith('/api/files/') && (method === 'GET' || method === 'HEAD')) {
+    if (!env.FILES) return bad('File storage is not ready yet.', 503);
+    const key = path.slice('/api/files/'.length);
+    if (!/^[a-zA-Z0-9-]+$/.test(key)) return bad('not found', 404);
+    const object = await env.FILES.get(key);
+    if (!object) return bad('not found', 404);
+    const name = (object.customMetadata && object.customMetadata.name) || 'file';
+    const type = (object.httpMetadata && object.httpMetadata.contentType) || 'application/octet-stream';
+    return new Response(method === 'HEAD' ? null : object.body, {
+      headers: {
+        'content-type': type,
+        'content-length': String(object.size),
+        'content-disposition': fileDisposition(name),
+        'cache-control': 'public, max-age=31536000, immutable',
+        'x-content-type-options': 'nosniff',
+      },
+    });
+  }
+
   if (path === '/api/settings' && method === 'GET') {
     await ensureSchema(env);
     const rows = await env.DB.prepare('SELECT key, value FROM settings').all();
@@ -769,6 +804,24 @@ async function handleApi(request, env, url) {
     await env.DB.prepare('DELETE FROM files WHERE product_id = ?').bind(id).run();
     await env.DB.prepare('DELETE FROM products WHERE id = ?').bind(id).run();
     return json({ ok: true });
+  }
+
+  if (path === '/api/admin/files' && method === 'POST') {
+    if (!sameOrigin(request)) return bad('bad origin', 403);
+    if (!env.FILES) return bad('File storage is not ready yet. Try again in a minute.', 503);
+    const declared = Number(request.headers.get('content-length') || 0);
+    if (declared > MAX_UPLOAD_BYTES) return bad('That file is too big. Max 50 MB.', 413);
+    const data = await request.arrayBuffer();
+    if (!data || !data.byteLength) return bad('No file data.');
+    if (data.byteLength > MAX_UPLOAD_BYTES) return bad('That file is too big. Max 50 MB.', 413);
+    const name = cleanFileName(url.searchParams.get('name') || 'file');
+    const type = request.headers.get('content-type') || 'application/octet-stream';
+    const id = crypto.randomUUID();
+    await env.FILES.put(id, data, {
+      httpMetadata: { contentType: type },
+      customMetadata: { name },
+    });
+    return json({ ok: true, url: '/api/files/' + id, name, size: data.byteLength });
   }
 
   if (path === '/api/admin/images' && method === 'POST') {

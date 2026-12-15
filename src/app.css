@@ -1034,9 +1034,27 @@ body.is-locked {
 
 .filerow {
   display: grid;
-  grid-template-columns: 1fr 1.4fr 1fr 38px;
+  grid-template-columns: 1fr 1.4fr 1fr auto 38px;
   gap: 8px;
   align-items: center;
+}
+
+.filerow__up {
+  cursor: pointer;
+  box-shadow: none;
+  white-space: nowrap;
+}
+
+.filerow__status {
+  grid-column: 1 / -1;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: #3a3a3a;
+}
+
+.filerow__status:empty {
+  display: none;
 }
 
 .filerow__x {

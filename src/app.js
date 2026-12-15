@@ -831,10 +831,67 @@ function renderFileRows(files) {
       <input class="field" data-file="note" placeholder="Note (optional)" value="${escapeAttr(
         f.note || ''
       )}" />
+      <label class="btn btn--ghost btn--ghost-dark filerow__up">UPLOAD FILE
+        <input type="file" data-file-upload hidden />
+      </label>
       <button type="button" class="filerow__x" data-remove-file aria-label="Remove file">×</button>
+      <span class="filerow__status" data-file-status></span>
     </div>`
     )
     .join('');
+}
+
+/* Upload a pack file from this computer into the site storage. */
+function uploadPackFile(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const row = input.closest('.filerow');
+  const status = row?.querySelector('[data-file-status]');
+  const urlField = row?.querySelector('[data-file="url"]');
+  const labelField = row?.querySelector('[data-file="label"]');
+  const noteField = row?.querySelector('[data-file="note"]');
+  const setStatus = (text) => {
+    if (status) status.textContent = text;
+  };
+  input.value = '';
+  if (file.size > 50 * 1024 * 1024) {
+    setStatus('That file is too big. Max 50 MB.');
+    return;
+  }
+  const name = file.name || 'file';
+  setStatus('Uploading… 0%');
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', '/api/admin/files?name=' + encodeURIComponent(name));
+  xhr.setRequestHeader('content-type', file.type || 'application/octet-stream');
+  xhr.upload.onprogress = (event) => {
+    if (event.lengthComputable) {
+      setStatus('Uploading… ' + Math.round((event.loaded / event.total) * 100) + '%');
+    }
+  };
+  xhr.onload = () => {
+    let data = {};
+    try {
+      data = JSON.parse(xhr.responseText || '{}');
+    } catch (error) {
+      data = {};
+    }
+    if (xhr.status >= 200 && xhr.status < 300 && data.url) {
+      if (urlField) urlField.value = data.url;
+      if (labelField && !labelField.value.trim()) {
+        labelField.value = name.replace(/\.[a-z0-9]{1,8}$/i, '') || name;
+      }
+      if (noteField && !noteField.value.trim()) {
+        const kb = file.size / 1024;
+        noteField.value =
+          kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB · uploaded' : Math.max(1, Math.round(kb)) + ' KB · uploaded';
+      }
+      setStatus('Uploaded. Press PUBLISH / SAVE to put it on the site.');
+    } else {
+      setStatus('Upload failed: ' + (data.error || 'try again'));
+    }
+  };
+  xhr.onerror = () => setStatus('Upload failed. Check your connection and try again.');
+  xhr.send(file);
 }
 
 function editProduct(id) {
@@ -1596,6 +1653,10 @@ function wire() {
       const rows = $$('.filerow');
       if (rows.length > 1) e.target.closest('.filerow').remove();
     }
+  });
+  document.addEventListener('change', (e) => {
+    const up = e.target.closest('[data-file-upload]');
+    if (up) uploadPackFile(up);
   });
   $('#f-add-file')?.addEventListener('click', () => {
     const wrap = $('#f-files');
