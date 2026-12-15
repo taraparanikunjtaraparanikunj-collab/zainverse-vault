@@ -1467,27 +1467,58 @@ function sendSkin(file, size) {
   reader.readAsDataURL(file);
 }
 
+function addAiLog(ask, reply) {
+  const log = document.getElementById('ai-log');
+  if (!log) return;
+  if (!log.dataset.used) {
+    log.innerHTML = '';
+    log.dataset.used = '1';
+  }
+  const item = document.createElement('div');
+  item.className = 'ai-log__item';
+  const who = document.createElement('p');
+  who.className = 'ai-log__ask';
+  who.innerHTML = 'YOU ASKED: <b>' + escapeHtml(ask) + '</b>';
+  const say = document.createElement('p');
+  say.className = 'ai-log__say';
+  say.textContent = reply;
+  item.appendChild(who);
+  item.appendChild(say);
+  log.insertBefore(item, log.firstChild);
+}
+
 async function runAi() {
   const prompt = document.getElementById('ai-prompt').value.trim();
   const msg = document.getElementById('ai-message');
+  const btn = document.getElementById('ai-run');
   if (!prompt) {
     msg.textContent = 'Tell me what to do.';
     return;
   }
   msg.textContent = 'Working…';
+  if (btn) btn.disabled = true;
   try {
     const data = await api('/api/admin/ai', {
       method: 'POST',
       body: JSON.stringify({ prompt }),
     });
-    msg.textContent = data.reply;
+    msg.textContent = 'Done. The site is updated.';
+    addAiLog(prompt, data.reply || '');
+    document.getElementById('ai-prompt').value = '';
+    await loadAdminList();
     await loadSettings();
     await loadOffersAdmin();
     await loadFaqAdmin();
+    await loadReviewsAdmin();
     await loadOffers();
     await loadFaq();
+    await loadReviews();
+    await loadPublic();
+    await loadSubscribers();
   } catch (error) {
     msg.textContent = error.message;
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 
@@ -1645,6 +1676,20 @@ function wire() {
   $('#o-save')?.addEventListener('click', saveOffer);
   $('#f-save')?.addEventListener('click', saveFaq);
   $('#ai-run')?.addEventListener('click', runAi);
+  document.getElementById('ai-prompt')?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      runAi();
+    }
+  });
+  document.getElementById('ai-chips')?.addEventListener('click', (event) => {
+    const chip = event.target.closest('.ai-chip');
+    if (!chip) return;
+    const input = document.getElementById('ai-prompt');
+    if (!input) return;
+    input.value = chip.textContent.trim();
+    input.focus();
+  });
   $('#review-form')?.addEventListener('submit', submitReview);
 
   document.addEventListener('click', async (event) => {

@@ -874,15 +874,49 @@
 
                 <section class="admin__settings" id="admin-ai" data-pane="ai" hidden>
           <h2 class="admin__formtitle">ASK AI</h2>
-          <p class="admin__note">
-            Type an order. Example: "add Holi offer for 5 days" or "faq: How do I open a pack? | Click the card."
-          </p>
-          <textarea class="field field--area" id="ai-prompt" rows="3"
-            placeholder="add Diwali offer for 5 days"></textarea>
+          <p class="admin__note">Tell the AI what to change. The AI changes the site for you.</p>
+
+          <div class="ai-chips" id="ai-chips">
+            <button class="ai-chip" type="button">change hero line 1 to MINECRAFT</button>
+            <button class="ai-chip" type="button">make the sky night</button>
+            <button class="ai-chip" type="button">change pointer to sword</button>
+            <button class="ai-chip" type="button">change scrollbar icon to diamond</button>
+            <button class="ai-chip" type="button">hide the offer bar</button>
+            <button class="ai-chip" type="button">add Diwali offer for 5 days</button>
+            <button class="ai-chip" type="button">faq: How do I open a pack? | Click the OPEN PACK button.</button>
+            <button class="ai-chip" type="button">show all reviews</button>
+          </div>
+
+          <label class="admin__label"><span>YOUR ORDER</span>
+            <textarea class="field field--area" id="ai-prompt" rows="3"
+              placeholder="Example: change banner text to Grab every pack"></textarea>
+          </label>
           <div class="admin__actions">
-            <button class="btn btn--big" type="button" id="ai-run">RUN</button>
+            <button class="btn btn--big" type="button" id="ai-run">DO IT</button>
             <p class="admin__message" id="ai-message"></p>
           </div>
+
+          <div class="admin__fileshead"><span>WHAT THE AI DID</span></div>
+          <div class="ai-log" id="ai-log"><p class="admin__note">Nothing yet. Type an order above and press DO IT.</p></div>
+
+          <details class="ai-help">
+            <summary>WHAT CAN I ASK?</summary>
+            <ul>
+              <li>change hero line 1 / line 2 / highlight word / hero text to ...</li>
+              <li>change banner title / banner text / button text / button link / banner photo to ...</li>
+              <li>make the sky night / sunset / storm / day, change water to purple / teal / dark</li>
+              <li>change pointer to pickaxe / sword / grass block / logo / normal</li>
+              <li>change scrollbar icon to creeper / grass block / diamond / tnt / pickaxe / sword / none</li>
+              <li>hide the offer bar, turn off popup, turn off animations, turn on low effects</li>
+              <li>add product VIP PACK price 5 dollars description: My pack</li>
+              <li>change price of PACK NAME to 5, rename product X to Y, delete product X</li>
+              <li>add Diwali offer for 5 days, delete offer X, stop all offers</li>
+              <li>faq: Question | Answer, delete faq about X</li>
+              <li>show all reviews, hide reviews, delete review by NAME</li>
+              <li>send email to subscribers, subject: New pack, message: Grab it now</li>
+            </ul>
+            <p class="admin__note">Put two or more orders on separate lines to do them together.</p>
+          </details>
         </section>
 
         <section class="admin__settings" id="admin-offers" data-pane="offers" hidden>

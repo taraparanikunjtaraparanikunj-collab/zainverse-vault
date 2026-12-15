@@ -2102,3 +2102,91 @@ html[data-lowfx='on'] .product:hover {
 ::-webkit-scrollbar-corner {
   background: #1d1d1a;
 }
+
+/* ---------- admin AI ---------- */
+.ai-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.ai-chip {
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 8px 12px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+  cursor: pointer;
+  color: var(--ink);
+}
+
+.ai-chip:hover {
+  background: var(--lime);
+}
+
+.ai-chip:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+.ai-log {
+  display: grid;
+  gap: 10px;
+  max-height: 380px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.ai-log__item {
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  padding: 10px 12px;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.ai-log__ask {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.75;
+  margin: 0 0 4px;
+}
+
+.ai-log__ask b {
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+}
+
+.ai-log__say {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.ai-help {
+  margin-top: 18px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  padding: 10px 14px;
+}
+
+.ai-help summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
+.ai-help ul {
+  margin: 10px 0 6px;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.7;
+}

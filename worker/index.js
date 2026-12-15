@@ -422,99 +422,771 @@ function isoDay(offsetDays) {
   return d.toISOString().slice(0, 10);
 }
 
-async function aiCommand(env, prompt) {
+const AI_SKY = {
+  day: 'day', sunny: 'day', morning: 'day',
+  sunset: 'sunset', evening: 'sunset', orange: 'sunset',
+  night: 'night', midnight: 'night', dark: 'night',
+  storm: 'storm', rain: 'storm', rainy: 'storm', thunder: 'storm',
+};
+const AI_WATER = {
+  blue: 'blue', teal: 'teal', green: 'teal',
+  purple: 'purple', violet: 'purple', dark: 'dark', black: 'dark',
+};
+const AI_CURSOR = {
+  pickaxe: 'pickaxe', sword: 'sword', 'grass block': 'block', block: 'block',
+  'minecraft logo': 'logo', 'site logo': 'logo', logo: 'logo',
+  normal: 'none', default: 'none', none: 'none', arrow: 'none',
+};
+const AI_CURSOR_LABEL = {
+  pickaxe: 'the Minecraft pickaxe', sword: 'the Minecraft sword', block: 'the grass block',
+  logo: 'the site logo', none: 'the normal pointer',
+};
+const AI_SCROLL = {
+  creeper: 'creeper', grass: 'grass', 'grass block': 'grass', diamond: 'diamond',
+  tnt: 'tnt', pickaxe: 'pickaxe', sword: 'sword', none: 'none', nothing: 'none', off: 'none',
+};
+
+const AI_HELP =
+  'I can change the site for you. Type "help" any time. Examples:\n' +
+  '• change hero line 1 to MINECRAFT\n' +
+  '• change banner text to Grab every pack\n' +
+  '• make the sky night / change water to purple\n' +
+  '• change pointer to sword / change scrollbar icon to creeper\n' +
+  '• hide the offer bar / turn off animations / turn off the popup\n' +
+  '• add product VIP PACK price 5 dollars description: My best pack\n' +
+  '• change price of 1K SPECIAL PRESET PACK to free / rename product X to Y / delete product X\n' +
+  '• add Diwali offer for 5 days / delete offer X / stop all offers\n' +
+  '• faq: How do I open a pack? | Click the OPEN PACK button.\n' +
+  '• show all reviews / hide reviews / delete review by NAME\n' +
+  '• send email to subscribers, subject: New pack, message: Grab it now\n' +
+  'Put each order on its own line to do many at once.';
+
+function aiClean(value) {
+  let s = String(value == null ? '' : value).trim();
+  s = s.replace(/^["'`]+/, '').replace(/["'`]+$/, '').trim();
+  return s;
+}
+
+function aiOnOff(p) {
+  if (/\b(off|disable|hide|stop|remove|turn\s+off|switch\s+off|no)\b/.test(p)) return '0';
+  if (/\b(on|enable|show|start|turn\s+on|switch\s+on|yes)\b/.test(p)) return '1';
+  return null;
+}
+
+async function aiSetSettings(env, pairs) {
+  const stmts = [];
+  for (const [key, value] of Object.entries(pairs)) {
+    stmts.push(
+      env.DB.prepare(
+        'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
+      ).bind(key, String(value).slice(0, 600))
+    );
+  }
+  if (stmts.length) await env.DB.batch(stmts);
+}
+
+function aiPrice(text) {
+  const t = String(text || '').toLowerCase();
+  if (/\bfree\b|no\s+cost|zero/.test(t)) return 0;
+  const m = t.match(/(\d+(?:\.\d+)?)/);
+  return m ? Math.max(0, Math.round(Number(m[1]))) : null;
+}
+
+async function aiFindProduct(env, query) {
+  const products = await listProducts(env);
+  const q = String(query || '').toLowerCase().replace(/["']/g, '').trim();
+  if (!q) return null;
+  let best = null;
+  let bestScore = 0;
+  for (const p of products) {
+    const t = p.title.toLowerCase();
+    let score = 0;
+    if (t === q) score = 100;
+    else if (t.includes(q) || q.includes(t)) score = 60 + Math.min(t.length, q.length);
+    else {
+      const words = q.split(/\s+/).filter((w) => w.length > 1);
+      const hit = words.filter((w) => t.includes(w)).length;
+      if (hit) score = hit * 10;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = p;
+    }
+  }
+  return bestScore >= 10 ? best : null;
+}
+
+async function aiNotFound(env, query) {
+  const list = await listProducts(env);
+  return (
+    'I did not find a product called "' +
+    aiClean(query) +
+    '". Your products: ' +
+    (list.map((x) => x.title).join(', ') || 'none') +
+    '.'
+  );
+}
+
+async function aiUpdateProduct(env, product, patch) {
+  const next = { ...product, ...patch };
+  await env.DB.prepare(
+    `UPDATE products SET title = ?, tagline = ?, description = ?, price = ?, currency = ?, exclusive = ?, image = ?, tags = ?, updated_at = ? WHERE id = ?`
+  )
+    .bind(
+      String(next.title || 'Untitled').slice(0, 120),
+      String(next.tagline || '').slice(0, 200),
+      String(next.description || '').slice(0, 4000),
+      Math.max(0, Math.round(Number(next.price) || 0)),
+      String(next.currency || 'USD').slice(0, 3),
+      next.exclusive ? 1 : 0,
+      String(next.image || '').slice(0,500),
+      JSON.stringify(Array.isArray(next.tags) ? next.tags.slice(0, 8) : []),
+      new Date().toISOString(),
+      product.id
+    )
+    .run();
+}
+
+const AI_TEXT_RULES = [
+  { label: 'banner title', key: 'bannerTitle', re: /\bbanner\s+(?:title|heading|headline|big\s+text)\s*(?:to|as|is|=|:)\s*(.+)$/i },
+  { label: 'banner text', key: 'bannerText', re: /\bbanner\s+(?:text|line|subtitle|sub\s*text|sentence)\s*(?:to|as|is|=|:)\s*(.+)$/i },
+  { label: 'banner button text', key: 'bannerCta', re: /(?:\bbanner\s+)?button\s+(?:text|label|cta)\s*(?:to|as|is|=|:)\s*(.+)$/i },
+  { label: 'banner button link', key: 'bannerUrl', url: true, re: /\bbanner\s+(?:button\s+)?(?:link|url)\s*(?:to|as|is|=|:)\s*(.+)$/i },
+  { label: 'banner photo', key: 'bannerImage', url: true, re: /\bbanner\s+(?:image|photo|picture|pic)\s*(?:to|as|is|=|:)\s*(.+)$/i },
+  { label: 'hero line 1', key: 'heroTitle1', re: /\bhero\s+(?:line\s*(?:1|one)|title\s*(?:1|one)|first\s+line|first\s+title)\s*(?:to|as|is|=|:)\s*(.+)$/i },
+  { label: 'hero line 1', key: 'heroTitle1', re: /\bfirst\s+hero\s+line\s*(?:to|as|is|=|:)\s*(.+)$/i },
+  { label: 'hero line 2', key: 'heroTitle2', re: /\bhero\s+(?:line\s*(?:2|two)|title\s*(?:2|two)|second\s+line|second\s+title)\s*(?:to|as|is|=|:)\s*(.+)$/i },
+  { label: 'hero line 2', key: 'heroTitle2', re: /\bsecond\s+hero\s+line\s*(?:to|as|is|=|:)\s*(.+)$/i },
+  { label: 'hero highlight word', key: 'heroAccent', re: /\bhero\s+(?:accent|highlight|highlight\s+word|accent\s+word|last\s+line|line\s*(?:3|three)|third\s+line)\s*(?:to|as|is|=|:)\s*(.+)$/i },
+  { label: 'hero text', key: 'heroLede', re: /\bhero\s+(?:text|description|paragraph|lede|subtitle|sub\s*text)\s*(?:to|as|is|=|:)\s*(.+)$/i },
+  { label: 'pop-up text', key: 'subscribeText', re: /\b(?:pop-?up|subscribe)\s+(?:text|message|line|sentence)\s*(?:to|as|is|=|:)\s*(.+)$/i },
+  { label: 'site name', key: 'siteName', re: /\b(?:site|website|brand)\s+name\s*(?:to|as|is|=|:)\s*(.+)$/i },
+  { label: 'logo image', key: 'logoUrl', url: true, re: /\b(?:site\s+|header\s+)?logo\s+(?:url|link|image)\s*(?:to|as|is|=|:)\s*(.+)$/i },
+  { label: 'favicon image', key: 'faviconUrl', url: true, re: /\bfavicon\s*(?:url|link|image)?\s*(?:to|as|is|=|:)\s*(.+)$/i },
+  { label: 'Discord link', key: 'discordUrl', url: true, re: /\bdiscord\s+(?:invite\s+|server\s+)?(?:link|url|invite)?\s*(?:to|as|is|=|:)\s*(https?:\/\/\S+)/i },
+  { label: 'site tagline', key: 'brandTagline', re: /\b(?:site|brand|website)\s+(?:tagline|slogan)\s*(?:to|as|is|=|:)\s*(.+)$/i },
+];
+
+async function aiBroadcast(env, subject, message, link) {
+  if (!env.RESEND_API_KEY) {
+    return { error: 'Email is not set up yet. Add a RESEND_API_KEY secret in Sites → Secrets.' };
+  }
+  const rows = await env.DB.prepare('SELECT email FROM subscribers LIMIT 500').all();
+  const list = (rows.results || []).map((r) => r.email);
+  if (!list.length) return { error: 'There are no subscribers yet.' };
+  const from = env.MAIL_FROM || 'ZainVerse <onboarding@resend.dev>';
+  const html = `<div style="font-family:Arial,sans-serif;line-height:1.6">
+      <h2 style="margin:0 0 12px">${escapeHtml(subject)}</h2>
+      <div style="white-space:pre-wrap">${escapeHtml(message)}</div>
+      ${link ? `<p><a href="${escapeHtml(link)}">Open the site</a></p>` : ''}
+      <p style="color:#777;font-size:12px">ZainVerse — you get this because you subscribed on the site.</p>
+    </div>`;
+  let sent = 0;
+  let failed = 0;
+  for (let i = 0; i < list.length; i += 50) {
+    const chunk = list.slice(i, i + 50);
+    const res = await fetch('https://api.resend.com/emails/batch', {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${env.RESEND_API_KEY}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(chunk.map((to) => ({ from, to: [to], subject, html }))),
+    });
+    if (res.ok) sent += chunk.length;
+    else failed += chunk.length;
+  }
+  await env.DB.prepare(
+    'INSERT INTO mail_log (id, subject, sent, failed, created_at) VALUES (?, ?, ?, ?, ?)'
+  )
+    .bind(crypto.randomUUID(), subject, sent, failed, new Date().toISOString())
+    .run();
+  return { sent, failed, total: list.length };
+}
+
+async function aiOne(env, prompt) {
   const p = prompt.toLowerCase().trim();
-  if (!p) return { reply: 'Tell me what to do. Example: "add Diwali offer for 5 days".' };
+  if (!p) return { reply: 'Tell me what to do. Type "help" to see examples.', actions: [] };
+  if (/^(help|what can you do|commands?|hi|hello|hey)\b/.test(p)) {
+    return { reply: AI_HELP, actions: [] };
+  }
 
-  const found = Object.keys(FESTIVALS).find((key) => p.includes(key));
-  const days = Number((p.match(/(\d+)\s*day/) || [])[1] || 7);
-  const startWord = p.includes('tomorrow') ? 1 : 0;
+  /* ---------- products ---------- */
 
-  if (found && /add|create|start|make|offer|sale/.test(p)) {
-    const f = FESTIVALS[found];
-    const percent = Number((p.match(/(\d+)\s*%/) || [])[1] || f.percent);
+  if (
+    (/\b(add|create|new)\b/.test(p) ||
+      /\b(?:make|create|add)\b\s+(?:a\s+|an\s+|the\s+|new\s+)?(?:product|pack|item|asset)\b/.test(p)) &&
+    /\b(product|pack|item|asset)\b/.test(p) &&
+    !/\bexclusive\b|\bfeatured\b/.test(p) &&
+    !/\b(price|cost|description|title|name|link|url|tagline)\s+(of|for)\b/.test(p) &&
+    !/\b(delete|remove|rename|edit|update)\b/.test(p)
+  ) {
+    let rest = prompt
+      .replace(/^.*?\b(?:add|create|new|make)\b\s*(?:a\s+|an\s+|the\s+)?(?:new\s+)?(?:product|pack|item|asset)s?\b/i, '')
+      .trim();
+    rest = rest.replace(/^(?:named|called|titled|with\s+name|with\s+title|name|title)\s*[:\-]?\s*/i, '');
+    let title = '';
+    const quoted = rest.match(/^["']([^"']+)["']/);
+    if (quoted) title = quoted[1];
+    else {
+      title = rest.split(
+        /\s+(?:price|cost|for|at|with|description|desc|about|tagline|link|url|tags?|exclusive|image|photo)\b|,/i
+      )[0];
+    }
+    title = aiClean(title).replace(/\.$/, '').trim();
+    if (!title) {
+      return {
+        reply: 'Give the product a name. Example: add product "VIP PACK" price 5 dollars',
+        actions: [],
+      };
+    }
+    const priceText = (prompt.match(/\b(?:price|cost|for|at)\s*(?:of\s*)?([^,;]+)/i) || [])[1] || prompt;
+    const price = aiPrice(priceText) ?? 0;
+    const descMatch = prompt.match(
+      /\b(?:description|desc|about)\s*[:\-]?\s*(.+?)(?=\s+(?:price|cost|link|url|tags?|tagline)\b|$)/i
+    );
+    const tagMatch = prompt.match(
+      /\btagline\s*[:\-]?\s*(.+?)(?=\s+(?:price|cost|link|url|tags?|description)\b|$)/i
+    );
+    const tagsMatch = prompt.match(
+      /\btags?\s*[:\-]?\s*(.+?)(?=\s+(?:price|cost|link|url|description|tagline)\b|$)/i
+    );
+    const linkMatch = prompt.match(/\b(?:link|url|download)\s*[:\-]?\s*(https?:\/\/\S+)/i);
+    const exclusive = /\bexclusive\b/i.test(p) && !/not\s+exclusive/.test(p);
     const id = crypto.randomUUID();
+    const now = new Date().toISOString();
+    const tags = tagsMatch
+      ? tagsMatch[1]
+          .split(/[,\s]+/)
+          .map((t) => t.replace(/^#/, '').trim().toUpperCase())
+          .filter(Boolean)
+          .slice(0, 6)
+      : [];
     await env.DB.prepare(
-      `INSERT INTO offers (id, emoji, title, text, code, percent, starts_at, ends_at, active, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+      `INSERT INTO products (id, title, tagline, description, price, currency, exclusive, image, tags, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 'USD', ?, ?, ?, ?, ?)`
     )
       .bind(
         id,
-        f.emoji,
-        f.title,
-        'Festival offer: ' + percent + '% off the whole vault. Ends ' + isoDay(startWord + days) + '.',
-        f.code,
-        Math.min(90, percent),
-        isoDay(startWord),
-        isoDay(startWord + days),
-        new Date().toISOString()
+        title.slice(0, 120),
+        tagMatch ? aiClean(tagMatch[1]).slice(0, 200) : '',
+        descMatch ? aiClean(descMatch[1]).slice(0, 4000) : '',
+        price,
+        exclusive ? 1 : 0,
+        '',
+        JSON.stringify(tags),
+        now,
+        now
       )
       .run();
+    if (linkMatch) {
+      await writeFiles(env, id, [
+        { label: 'DOWNLOAD', url: aiClean(linkMatch[1]), note: 'Pack file' },
+      ]);
+    }
     return {
       reply:
-        'Done. ' + f.title + ' is live from ' + isoDay(startWord) + ' to ' +
-        isoDay(startWord + days) + ' — ' + percent + '% off, code ' + f.code + '.',
-      actions: ['offers'],
+        'Done. Product "' +
+        title +
+        '" is on the site. Price: ' +
+        (price ? '$' + price : 'FREE') +
+        '.' +
+        (linkMatch ? ' Download link added.' : ' Add the photo and pack files in PRODUCTS.'),
+      actions: ['products'],
     };
   }
 
-  if (/stop|end|turn off|remove/.test(p) && /offer|sale/.test(p)) {
-    await env.DB.prepare('UPDATE offers SET active = 0 WHERE active = 1').run();
-    return { reply: 'All offers are off now.', actions: ['offers'] };
+  const delProduct = prompt.match(
+    /\b(?:delete|remove|erase)\b\s+(?:the\s+)?(?:product|pack|item|asset)\s*(?:named|called)?\s*(.+)$/i
+  );
+  if (delProduct) {
+    const name = aiClean(delProduct[1]);
+    const product = await aiFindProduct(env, name);
+    if (!product) return { reply: await aiNotFound(env, name), actions: [] };
+    await env.DB.prepare('DELETE FROM files WHERE product_id = ?').bind(product.id).run();
+    await env.DB.prepare('DELETE FROM products WHERE id = ?').bind(product.id).run();
+    return { reply: 'Done. Product "' + product.title + '" is deleted.', actions: ['products'] };
   }
 
-  if (/banner/.test(p)) {
-    const text = prompt.replace(/^.*?banner(\s*(to|text|say))?\s*/i, '').trim();
-    if (text) {
+  const priceOrder =
+    prompt.match(/\b(?:price|cost)\b\s*(?:of|for)?\s*(.+?)\s*(?:to|at|as|is|=|:)\s*(.+)$/i) &&
+    prompt.match(/\b(?:change|set|update|make|put)\b[^]*?\b(?:price|cost)\b\s*(?:of|for)?\s*(.+?)\s*(?:to|at|as|is|=|:)\s*(.+)$/i);
+  if (priceOrder) {
+    const product = await aiFindProduct(env, priceOrder[1]);
+    if (!product) return { reply: await aiNotFound(env, priceOrder[1]), actions: [] };
+    const price = aiPrice(aiClean(priceOrder[2]));
+    if (price === null) {
+      return {
+        reply: 'Tell me the new price in numbers. Example: change price of ' + product.title + ' to 5',
+        actions: [],
+      };
+    }
+    await aiUpdateProduct(env, product, { price });
+    return {
+      reply: 'Done. "' + product.title + '" now costs ' + (price ? '$' + price : 'FREE') + '.',
+      actions: ['products'],
+    };
+  }
+
+  const renameOrder =
+    prompt.match(/\b(?:rename|retitle)\b\s+(?:the\s+)?(?:product|pack|item)?\s*(.+?)\s+to\s+(.+)$/i) ||
+    prompt.match(
+      /\b(?:change|set|update)\b\s+(?:the\s+)?(?:product\s+|pack\s+)?(?:title|name)\s+(?:of|for)\s+(.+?)\s+(?:to|as)\s+(.+)$/i
+    );
+  if (renameOrder) {
+    const product = await aiFindProduct(env, renameOrder[1]);
+    if (!product) return { reply: await aiNotFound(env, renameOrder[1]), actions: [] };
+    const title = aiClean(renameOrder[2]);
+    if (!title) return { reply: 'Give the new name.', actions: [] };
+    await aiUpdateProduct(env, product, { title });
+    return { reply: 'Done. "' + product.title + '" is renamed to "' + title + '".', actions: ['products'] };
+  }
+
+  const descOrder =
+    prompt.match(/\b(?:description|desc|about)\s+(?:of|for)\s+(.+?)\s+(?:to|as)\s+(.+)$/i) ||
+    prompt.match(/\b(?:change|set|update)\b\s+(.+?)(?:'s)?\s+(?:description|desc)\s+(?:to|as)\s+(.+)$/i);
+  if (descOrder) {
+    const product = await aiFindProduct(env, descOrder[1]);
+    if (!product) return { reply: await aiNotFound(env, descOrder[1]), actions: [] };
+    const description = aiClean(descOrder[2]);
+    await aiUpdateProduct(env, product, { description });
+    return { reply: 'Done. The description of "' + product.title + '" is updated.', actions: ['products'] };
+  }
+
+  const tagOrder =
+    prompt.match(/\b(?:tagline|short\s+line|short\s+text)\s+(?:of|for)\s+(.+?)\s+(?:to|as)\s+(.+)$/i) ||
+    prompt.match(/\b(?:change|set|update)\b\s+(.+?)(?:'s)?\s+(?:tagline|short\s+line)\s+(?:to|as)\s+(.+)$/i);
+  if (tagOrder) {
+    const product = await aiFindProduct(env, tagOrder[1]);
+    if (!product) return { reply: await aiNotFound(env, tagOrder[1]), actions: [] };
+    const tagline = aiClean(tagOrder[2]);
+    await aiUpdateProduct(env, product, { tagline });
+    return { reply: 'Done. The short line of "' + product.title + '" is updated.', actions: ['products'] };
+  }
+
+  const exOrder =
+    prompt.match(/\b(?:make|mark|set)\b\s+(.+?)\s+(?:as\s+)?(exclusive|featured)\b/i) ||
+    prompt.match(/\b(?:remove|turn\s+off)\b\s+exclusive\s+(?:from|on|for)\s+(.+)$/i);
+  if (exOrder) {
+    const product = await aiFindProduct(env, exOrder[1]);
+    if (!product) return { reply: await aiNotFound(env, exOrder[1]), actions: [] };
+    const on = !/not\s+exclusive|remove|turn\s+off/i.test(prompt);
+    await aiUpdateProduct(env, product, { exclusive: on });
+    return {
+      reply: 'Done. "' + product.title + '" is ' + (on ? '' : 'not ') + 'exclusive now.',
+      actions: ['products'],
+    };
+  }
+
+  /* ---------- switches ---------- */
+
+  const onoff = aiOnOff(p);
+  if (onoff !== null) {
+    if (/\boffer\s+bar\b/.test(p)) {
+      await aiSetSettings(env, { offerBarOn: onoff });
+      return { reply: 'Done. The offer bar is now ' + (onoff === '1' ? 'shown' : 'hidden') + '.', actions: ['settings'] };
+    }
+    if (/\bpop-?up\b/.test(p) && !/\b(text|message|line|sentence)\b/.test(p)) {
+      await aiSetSettings(env, { subscribePopup: onoff });
+      return { reply: 'Done. The subscribe pop-up is now ' + (onoff === '1' ? 'on' : 'off') + '.', actions: ['settings'] };
+    }
+    if (/\blow\s*(?:fx|effects?)\b/.test(p) || /\bperformance\s+mode\b/.test(p)) {
+      await aiSetSettings(env, { lowFx: onoff });
+      return { reply: 'Done. Low effects mode is now ' + (onoff === '1' ? 'on' : 'off') + '.', actions: ['settings'] };
+    }
+    if (/\banimations?\b/.test(p)) {
+      await aiSetSettings(env, { animSections: onoff, animTransitions: onoff });
+      return { reply: 'Done. Animations are now ' + (onoff === '1' ? 'on' : 'off') + '.', actions: ['settings'] };
+    }
+    if (/\btransitions?\b/.test(p)) {
+      await aiSetSettings(env, { animTransitions: onoff });
+      return { reply: 'Done. Section fade transitions are now ' + (onoff === '1' ? 'on' : 'off') + '.', actions: ['settings'] };
+    }
+    if (/\bcharacter\b|\bhero\s+figure\b/.test(p)) {
+      await aiSetSettings(env, { characterOn: onoff });
+      return { reply: 'Done. The character in the sky is now ' + (onoff === '1' ? 'shown' : 'hidden') + '.', actions: ['settings'] };
+    }
+    if (/\b(e-?mail|mail)\b/.test(p) && /\bproduct\b/.test(p)) {
+      await aiSetSettings(env, { mailOnProduct: onoff });
+      return { reply: 'Done. Email on new products is now ' + (onoff === '1' ? 'on' : 'off') + '.', actions: ['settings'] };
+    }
+  }
+
+  /* ---------- sky, water, pointer, scrollbar ---------- */
+
+  if (/\b(change|set|make|turn|put|switch)\b/.test(p)) {
+    const skyM = prompt.match(/\bsky\b[^]*?\b(day|sunny|morning|sunset|evening|orange|night|midnight|dark|storm|rain|rainy|thunder)\b/i);
+    if (skyM && AI_SKY[skyM[1].toLowerCase()] && !/\b(hero|banner|text)\b/.test(p)) {
+      const v = AI_SKY[skyM[1].toLowerCase()];
+      await aiSetSettings(env, { sceneSky: v });
+      return { reply: 'Done. The sky is now ' + v.toUpperCase() + '.', actions: ['settings'] };
+    }
+    const waterM = prompt.match(/\bwater\b[^]*?\b(blue|teal|green|purple|violet|dark|black)\b/i);
+    if (waterM && AI_WATER[waterM[1].toLowerCase()]) {
+      const v = AI_WATER[waterM[1].toLowerCase()];
+      await aiSetSettings(env, { sceneWater: v });
+      return { reply: 'Done. The water is now ' + v.toUpperCase() + '.', actions: ['settings'] };
+    }
+  }
+
+  const cursorUrl = prompt.match(/\b(?:pointer|cursor)\s+(?:image|url|link|picture)\s*(?:to|as|is|=|:)\s*(\S+)$/i);
+  if (cursorUrl) {
+    const v = aiClean(cursorUrl[1]);
+    if (!v || /^(none|remove|clear|default|reset)$/i.test(v)) {
+      await aiSetSettings(env, { cursorImage: '' });
+      return { reply: 'Done. Your own pointer image is removed.', actions: ['settings'] };
+    }
+    await aiSetSettings(env, { cursorImage: v });
+    return { reply: 'Done. Your own pointer image is set. If it does not show, press refresh.', actions: ['settings'] };
+  }
+  const cursorM =
+    prompt.match(/\b(?:pointer|cursor|mouse)\b[^]*?\b(pickaxe|sword|grass\s*block|block|minecraft\s+logo|site\s+logo|logo|normal|default|none|arrow)\b/i) ||
+    prompt.match(/\b(pickaxe|sword|grass\s*block|block|minecraft\s+logo|site\s+logo|logo|normal|default|none|arrow)\b[^]*?\b(?:pointer|cursor|mouse)\b/i);
+  if (cursorM) {
+    const key = cursorM[1].toLowerCase().replace(/\s+/g, ' ');
+    const v = AI_CURSOR[key];
+    if (v) {
+      await aiSetSettings(env, { cursorStyle: v });
+      return { reply: 'Done. The mouse pointer is now ' + (AI_CURSOR_LABEL[v] || v) + '.', actions: ['settings'] };
+    }
+  }
+
+  if (/\bscroll\s*bar\b|\bscrollbar\b|\bscroll\s+icon\b/.test(p)) {
+    const url = prompt.match(/(https?:\/\/\S+)/i);
+    if (url && !/\b(remove|clear|reset|delete)\b/.test(p)) {
+      await aiSetSettings(env, { scrollEmojiUrl: aiClean(url[1]) });
+      return { reply: 'Done. The scrollbar now uses your image.', actions: ['settings'] };
+    }
+    if (/\b(remove|clear|reset|delete)\b/.test(p) && /\b(own|my|image|url|link|custom|picture)\b/.test(p)) {
+      await aiSetSettings(env, { scrollEmojiUrl: '' });
+      return { reply: 'Done. Your own scrollbar icon is removed. The chosen icon is back.', actions: ['settings'] };
+    }
+    const m = prompt.match(/\b(creeper|grass\s*block|grass|diamond|tnt|pickaxe|sword|none|nothing|off)\b/i);
+    if (m) {
+      const v = AI_SCROLL[m[1].toLowerCase().replace(/\s+/g, ' ')];
+      if (v) {
+        await aiSetSettings(env, { scrollEmoji: v, scrollEmojiUrl: '' });
+        return {
+          reply: 'Done. The scrollbar icon is now ' + (v === 'none' ? 'hidden' : v.toUpperCase()) + '.',
+          actions: ['settings'],
+        };
+      }
+    }
+  }
+
+  /* ---------- text settings ---------- */
+
+  for (const rule of AI_TEXT_RULES) {
+    const m = prompt.match(rule.re);
+    if (!m) continue;
+    const value = aiClean(m[1]);
+    if (!value) continue;
+    if (rule.url && !/^(https?:\/\/|\/|data:image\/)/i.test(value)) {
+      return {
+        reply: 'That does not look like a link. Give a link that starts with https:// or press upload in SITE SETTINGS.',
+        actions: [],
+      };
+    }
+    await aiSetSettings(env, { [rule.key]: value });
+    return {
+      reply:
+        'Done. The ' +
+        rule.label +
+        ' is now: ' +
+        value.slice(0, 120) +
+        (value.length > 120 ? '…' : '') +
+        '.',
+      actions: ['settings'],
+    };
+  }
+
+  /* ---------- offers ---------- */
+
+  if (!/\boffer\s+bar\b/.test(p)) {
+    const days = Number((p.match(/(\d+)\s*day/) || [])[1] || 7);
+    const startWord = p.includes('tomorrow') ? 1 : 0;
+    const found = Object.keys(FESTIVALS).find((key) => p.includes(key));
+
+    if (found && /add|create|start|make|offer|sale/.test(p) && !/\b(product|pack|title|banner|hero|text)\b/.test(p)) {
+      const f = FESTIVALS[found];
+      const percent = Number((p.match(/(\d+)\s*%/) || [])[1] || f.percent);
+      const id = crypto.randomUUID();
       await env.DB.prepare(
-        'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
+        `INSERT INTO offers (id, emoji, title, text, code, percent, starts_at, ends_at, active, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
       )
-        .bind('bannerText', text.slice(0, 300))
+        .bind(
+          id,
+          f.emoji,
+          f.title,
+          'Festival offer: ' + percent + '% off the whole vault. Ends ' + isoDay(startWord + days) + '.',
+          f.code,
+          Math.min(90, percent),
+          isoDay(startWord),
+          isoDay(startWord + days),
+          new Date().toISOString()
+        )
         .run();
-      return { reply: 'Banner text set to: ' + text.slice(0, 120), actions: ['settings'] };
+      return {
+        reply:
+          'Done. ' +
+          f.title +
+          ' is live from ' +
+          isoDay(startWord) +
+          ' to ' +
+          isoDay(startWord + days) +
+          ' — ' +
+          percent +
+          '% off, code ' +
+          f.code +
+          '.',
+        actions: ['offers'],
+      };
+    }
+
+    const delOffer = prompt.match(
+      /\b(?:delete|remove)\b\s+(?:the\s+)?(?:offer|sale)\s*(?:named|called)?\s*(.+)$/i
+    );
+    if (delOffer) {
+      const q = aiClean(delOffer[1]).toLowerCase();
+      const rows = await env.DB.prepare('SELECT id, title FROM offers').all();
+      const row = (rows.results || []).find(
+        (o) => o.title.toLowerCase().includes(q) || q.includes(o.title.toLowerCase())
+      );
+      if (!row) return { reply: 'I did not find an offer called "' + aiClean(delOffer[1]) + '".', actions: [] };
+      await env.DB.prepare('DELETE FROM offers WHERE id = ?').bind(row.id).run();
+      return { reply: 'Done. Offer "' + row.title + '" is deleted.', actions: ['offers'] };
+    }
+
+    const onOffer = prompt.match(
+      /\b(?:turn|switch)\s+on\b\s+(?:the\s+)?(?:offer|sale)\s*(?:named|called)?\s*(.+)$/i
+    );
+    if (onOffer) {
+      const q = aiClean(onOffer[1]).toLowerCase();
+      const rows = await env.DB.prepare('SELECT id, title FROM offers').all();
+      const row = (rows.results || []).find((o) => o.title.toLowerCase().includes(q));
+      if (!row) return { reply: 'I did not find an offer called "' + aiClean(onOffer[1]) + '".', actions: [] };
+      await env.DB.prepare('UPDATE offers SET active = 1 WHERE id = ?').bind(row.id).run();
+      return { reply: 'Done. Offer "' + row.title + '" is on the site.', actions: ['offers'] };
+    }
+
+    const offOffer = prompt.match(
+      /\b(?:turn|switch)\s+off\b\s+(?:the\s+)?(?:offer|sale)\s*(?:named|called)?\s*(.+)$/i
+    );
+    if (offOffer) {
+      const q = aiClean(offOffer[1]).toLowerCase();
+      const rows = await env.DB.prepare('SELECT id, title FROM offers').all();
+      const row = (rows.results || []).find((o) => o.title.toLowerCase().includes(q));
+      if (!row) return { reply: 'I did not find an offer called "' + aiClean(offOffer[1]) + '".', actions: [] };
+      await env.DB.prepare('UPDATE offers SET active = 0 WHERE id = ?').bind(row.id).run();
+      return { reply: 'Done. Offer "' + row.title + '" is off now.', actions: ['offers'] };
+    }
+
+    if (/stop|end|turn off|disable|hide|close/.test(p) && /offer|sale|discount/.test(p)) {
+      await env.DB.prepare('UPDATE offers SET active = 0 WHERE active = 1').run();
+      return { reply: 'Done. All offers are off now.', actions: ['offers'] };
+    }
+
+    if (/\b(add|create|make|start|new)\b/.test(p) && /offer|sale|discount/.test(p)) {
+      const percent = Number((p.match(/(\d+)\s*%/) || [])[1] || 20);
+      const codeM = prompt.match(/\bcode\s*[:\-]?\s*([A-Za-z0-9_-]+)/i);
+      const code = (codeM ? codeM[1] : 'ZAIN').toUpperCase();
+      let title = prompt
+        .replace(/^.*?\b(?:add|create|make|start|new)\b\s*(?:an?\s+|the\s+)?/i, '')
+        .split(/\s+(?:with|for|code|using|at)\b|,|\d+\s*%/i)[0]
+        .replace(/\b(?:offer|sale|discount)\b/gi, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      title = aiClean(title).toUpperCase().slice(0, 50) || 'SPECIAL OFFER';
+      const id = crypto.randomUUID();
+      await env.DB.prepare(
+        `INSERT INTO offers (id, emoji, title, text, code, percent, starts_at, ends_at, active, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+      )
+        .bind(
+          id,
+          'SALE',
+          title,
+          title + ' — ' + Math.min(90, percent) + '% off the whole vault. Ends ' + isoDay(startWord + days) + '.',
+          code,
+          Math.min(90, percent),
+          isoDay(startWord),
+          isoDay(startWord + days),
+          new Date().toISOString()
+        )
+        .run();
+      return {
+        reply:
+          'Done. Offer "' + title + '" is live for ' + days + ' days — ' +
+          Math.min(90, percent) + '% off, code ' + code + '.',
+        actions: ['offers'],
+      };
     }
   }
 
-  if (/faq/.test(p)) {
-    const parts = prompt.split('|');
-    const cleanQ = (parts[0] || '').replace(/^.*?faq:?\s*/i, '').trim();
-    const answer = (parts[1] || '').trim();
-    if (cleanQ && answer) {
-      const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM faq').first();
-      await env.DB.prepare('INSERT INTO faq (id, q, a, sort) VALUES (?, ?, ?, ?)')
-        .bind(crypto.randomUUID(), cleanQ.slice(0, 200), answer.slice(0, 900), (count?.n || 0) + 1)
-        .run();
-      return { reply: 'FAQ added.', actions: ['faq'] };
-    }
-    return { reply: 'Use: faq: Question | Answer' };
-  }
+  /* ---------- FAQ ---------- */
 
-  if (/offer|sale|discount/.test(p)) {
-    const title = prompt.replace(/^.*?(add|create|make|start)\s*/i, '').trim() || 'SPECIAL OFFER';
-    const id = crypto.randomUUID();
-    await env.DB.prepare(
-      `INSERT INTO offers (id, emoji, title, text, code, percent, starts_at, ends_at, active, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
-    )
-      .bind(
-        id,
-        'SALE',
-        title.slice(0, 60).toUpperCase(),
-        title + ' — live now.',
-        'ZAIN',
-        20,
-        isoDay(0),
-        isoDay(days),
-        new Date().toISOString()
-      )
+  if (/\bfaq\b/i.test(p) || /\bquestion\b.*\banswer\b/i.test(p)) {
+    if (/\b(delete|remove)\b/.test(p)) {
+      const q = aiClean(
+        prompt.replace(
+          /^.*?\b(?:delete|remove)\b\s*(?:the\s+)?(?:faq|question)\s*(?:about|for|with|containing|named|called)?\s*/i,
+          ''
+        )
+      );
+      const rows = await env.DB.prepare('SELECT * FROM faq').all();
+      const row = (rows.results || []).find(
+        (r) => r.q.toLowerCase().includes(q.toLowerCase()) || q.toLowerCase().includes(r.q.toLowerCase())
+      );
+      if (!row) return { reply: 'I did not find a FAQ about "' + q + '".', actions: [] };
+      await env.DB.prepare('DELETE FROM faq WHERE id = ?').bind(row.id).run();
+      return { reply: 'Done. FAQ "' + row.q + '" is removed.', actions: ['faq'] };
+    }
+    let body = prompt
+      .replace(/^\s*(?:add|create|new)\s+(?:a\s+|an\s+)?faq\s*[:\-]?\s*/i, '')
+      .replace(/^\s*faq\s*[:\-]?\s*/i, '');
+    let q = '';
+    let a = '';
+    if (body.includes('|')) {
+      const parts = body.split('|');
+      q = aiClean(parts[0]).replace(/^(?:question|q)\s*[:\-]\s*/i, '');
+      a = aiClean(parts.slice(1).join('|')).replace(/^(?:answer|a)\s*[:\-]\s*/i, '');
+    } else {
+      const m = prompt.match(/\bq(?:uestion)?\s*:\s*(.+?)\s+\ba(?:nswer)?\s*:\s*(.+)$/i);
+      if (m) {
+        q = aiClean(m[1]);
+        a = aiClean(m[2]);
+      }
+    }
+    if (!q || !a) {
+      return {
+        reply:
+          'Give the question and the answer with a bar between them. Example: faq: How do I open a pack? | Click the OPEN PACK button.',
+        actions: [],
+      };
+    }
+    const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM faq').first();
+    await env.DB.prepare('INSERT INTO faq (id, q, a, sort) VALUES (?, ?, ?, ?)')
+      .bind(crypto.randomUUID(), q.slice(0, 200), a.slice(0, 900), (count?.n || 0) + 1)
       .run();
-    return { reply: 'Offer "' + title + '" added for ' + days + ' days.', actions: ['offers'] };
+    return { reply: 'Done. FAQ "' + q.slice(0, 80) + '" is on the site.', actions: ['faq'] };
   }
 
-  return {
-    reply:
-      'I can: add a festival offer (say "add Diwali offer for 5 days"), stop all offers, change the banner text, add an FAQ ("faq: Question | Answer"), or make a plain offer.',
-  };
+  /* ---------- reviews ---------- */
+
+  if (/\breviews?\b/.test(p)) {
+    const delReview = prompt.match(
+      /\b(?:delete|remove)\b\s+(?:the\s+)?review\s*(?:by|from|of|named|called|saying|with)?\s*(.+)$/i
+    );
+    if (delReview) {
+      const q = aiClean(delReview[1]).toLowerCase();
+      const rows = await env.DB.prepare('SELECT * FROM reviews').all();
+      const row = (rows.results || []).find(
+        (r) => r.name.toLowerCase().includes(q) || r.text.toLowerCase().includes(q)
+      );
+      if (!row) return { reply: 'I did not find a review by "' + aiClean(delReview[1]) + '".', actions: [] };
+      await env.DB.prepare('DELETE FROM reviews WHERE id = ?').bind(row.id).run();
+      return { reply: 'Done. The review by ' + row.name + ' is deleted.', actions: ['reviews'] };
+    }
+    if (/\b(show|publish|approve|turn\s+on|enable|unhide)\b/.test(p) || /\bmake\b.*\bvisible\b/.test(p)) {
+      await env.DB.prepare('UPDATE reviews SET visible = 1').run();
+      return { reply: 'Done. All reviews are visible on the site now.', actions: ['reviews'] };
+    }
+    if (/\b(hide|unpublish|turn\s+off|disable|remove)\b/.test(p)) {
+      await env.DB.prepare('UPDATE reviews SET visible = 0').run();
+      return { reply: 'Done. All reviews are hidden from the site now.', actions: ['reviews'] };
+    }
+  }
+
+  /* ---------- email ---------- */
+
+  if (/\b(send|mail|broadcast|e-?mail)\b/.test(p) && /\b(subscribers?|everyone|all\s+people|newsletter|list)\b/.test(p)) {
+    const subject = aiClean(
+      (prompt.match(/\bsubject\s*[:\-]?\s*(.+?)(?=\s+(?:message|body|text|link|url)\b|$)/i) || [])[1] ||
+        'New drop on ZainVerse'
+    );
+    const message = aiClean(
+      (prompt.match(/\b(?:message|body|text)\s*[:\-]?\s*(.+?)(?=\s+(?:subject|link|url)\b|$)/i) || [])[1] || ''
+    );
+    const link = aiClean((prompt.match(/\b(?:link|url)\s*[:\-]?\s*(https?:\/\/\S+)/i) || [])[1] || '');
+    if (!message) {
+      return {
+        reply:
+          'Tell me the email text. Example: send email to subscribers, subject: New pack is live, message: Grab the new pack now.',
+        actions: [],
+      };
+    }
+    const r = await aiBroadcast(env, subject, message, link);
+    if (r.error) return { reply: r.error, actions: [] };
+    return {
+      reply: 'Done. Email sent to ' + r.sent + ' of ' + r.total + ' subscribers.',
+      actions: ['email'],
+    };
+  }
+
+  /* ---------- questions about the site ---------- */
+
+  if (/\b(list|show|what|which)\b/.test(p) && /\b(products?|packs?|offers?|faq)\b/.test(p)) {
+    if (/\boffers?\b/.test(p)) {
+      const rows = await env.DB.prepare('SELECT title, percent, active FROM offers ORDER BY created_at DESC LIMIT 20').all();
+      const list = (rows.results || []).map(
+        (o) => o.title + ' (' + o.percent + '%, ' + (o.active ? 'live' : 'off') + ')'
+      );
+      return { reply: 'Offers: ' + (list.join(', ') || 'none') + '.', actions: [] };
+    }
+    if (/\bfaq\b/.test(p)) {
+      const rows = await env.DB.prepare('SELECT q FROM faq ORDER BY sort ASC').all();
+      return { reply: 'FAQ: ' + ((rows.results || []).map((r) => r.q).join(' | ') || 'none'), actions: [] };
+    }
+    const list = await listProducts(env);
+    return {
+      reply:
+        'Products: ' +
+        (list.map((x) => x.title + ' (' + (x.price ? '$' + x.price : 'FREE') + ')').join(', ') || 'none') +
+        '.',
+      actions: [],
+    };
+  }
+
+  /* ---------- a bare product name after delete/remove ---------- */
+
+  if (/\b(delete|remove)\b/.test(p)) {
+    const guess = prompt.replace(/^.*?\b(?:delete|remove)\b\s*(?:the\s+)?/i, '').replace(/\bproduct\b|\bpack\b/gi, '');
+    const product = await aiFindProduct(env, guess);
+    if (product) {
+      await env.DB.prepare('DELETE FROM files WHERE product_id = ?').bind(product.id).run();
+      await env.DB.prepare('DELETE FROM products WHERE id = ?').bind(product.id).run();
+      return { reply: 'Done. Product "' + product.title + '" is deleted.', actions: ['products'] };
+    }
+    if (/[a-z0-9]{2,}/i.test(guess)) return { reply: await aiNotFound(env, guess), actions: [] };
+  }
+
+  return { reply: 'I did not understand that order. ' + AI_HELP, actions: [] };
+}
+
+async function aiCommand(env, prompt) {
+  const raw = String(prompt || '').trim();
+  if (!raw) return { reply: 'Tell me what to do. Type "help" to see examples.', actions: [] };
+  const orders = raw
+    .split(
+      /\s*;\s*|\n+|\s+and\s+(?=(?:change|set|update|make|add|delete|remove|turn|hide|show|rename|switch|stop|send|faq)\b)/
+    )
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 8);
+  if (orders.length <= 1) return aiOne(env, orders[0] || raw);
+  const replies = [];
+  const actions = new Set();
+  for (const order of orders) {
+    try {
+      const r = await aiOne(env, order);
+      replies.push('• ' + r.reply);
+      for (const a of r.actions || []) actions.add(a);
+    } catch (error) {
+      replies.push('• Not done: ' + (error && error.message ? error.message : error));
+    }
+  }
+  return { reply: replies.join('\n'), actions: [...actions] };
 }
 
 async function handleApi(request, env, url) {
