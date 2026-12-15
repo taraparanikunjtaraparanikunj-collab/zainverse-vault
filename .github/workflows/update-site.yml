@@ -1,0 +1,37 @@
+name: Update site from bundle
+
+on:
+  push:
+    paths:
+      - '.github/workflows/update-site.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and unpack the site bundle
+        run: |
+          set -euo pipefail
+          page=$(curl -fsSL "https://tmpfiles.org/wVA4rDY75gqm/zainverse-website-code.zip")
+          link=$(printf '%s' "$page" | grep -oE 'https://tmpfiles[.]org/dl/[A-Za-z0-9._/-]+' | head -1)
+          echo "download link: $link"
+          curl -fsSL "$link" -o /tmp/site.zip
+          echo "a1b97853d2de5995bd05c6c6f142e1e1  /tmp/site.zip" | md5sum -c -
+          rm -rf /tmp/site && mkdir -p /tmp/site
+          unzip -q /tmp/site.zip -d /tmp/site
+          cp -a /tmp/site/zainverse-website/. .
+          git add -A
+          git status --short
+          if git diff --cached --quiet; then
+            echo "No changes"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Add link preview image and meta tags"
+            git push
+          fi
