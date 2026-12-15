@@ -945,7 +945,7 @@ async function handleApi(request, env, url) {
         <h2 style="margin:0 0 12px">${escapeHtml(subject)}</h2>
         <div style="white-space:pre-wrap">${escapeHtml(message)}</div>
         ${link ? `<p><a href="${escapeHtml(link)}">Open the site</a></p>` : ''}
-        <div style="color:#777;font-size:12px">ZainVerse — you get this because you subscribed on the site.</div>
+        <p style="color:#777;font-size:12px">ZainVerse — you get this because you subscribed on the site.</p>
       </div>`;
 
     let sent = 0;

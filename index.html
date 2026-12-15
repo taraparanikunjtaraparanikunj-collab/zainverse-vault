@@ -525,7 +525,7 @@
           <span class="admin__label"><span>YOUR REVIEW</span>
             <textarea class="field field--area" id="review-text" rows="3" maxlength="600" required></textarea>
           </span>
-          <span class="admin__label"><span>YOUR STARS</span>
+          <span class="admin__label"><span>STARS</span>
             <select class="field" id="review-stars">
               <option value="5">5</option>
               <option value="4">4</option>
@@ -618,8 +618,8 @@
       <div class="subpop__panel" role="dialog" aria-modal="true">
         <button class="subpop__x" data-offer-close aria-label="Close">×</button>
         <span class="offerpop__tag" id="offerpop-tag">FESTIVAL OFFER</span>
-        <h2 class="offerpop__title" id="offerpop-title"></h2>
-        <p class="offerpop__text" id="offerpop-text"></p>
+        <h2 class="subpop__title" id="offerpop-title"></h2>
+        <p class="subpop__text" id="offerpop-text"></p>
         <p class="offerpop__code" id="offerpop-code" hidden></p>
         <a class="btn btn--big" href="#vault" data-offer-close>SEE THE VAULT <span aria-hidden="true">↓</span></a>
       </div>
@@ -684,7 +684,7 @@
       <div class="admin__auth" id="admin-auth" hidden>
         <span class="tag" id="admin-auth-title">SIGN IN</span>
         <p class="admin__note" id="admin-auth-note"></p>
-        <form class="admin__auth-form" id="admin-auth-form">
+        <form class="admin__authform" id="admin-auth-form">
           <input class="field" id="admin-password" type="password" placeholder="Password" autocomplete="current-password" minlength="6" required />
           <button class="btn btn--big" id="admin-submit" type="submit">SIGN IN</button>
           <p class="admin__message" id="admin-message"></p>
@@ -898,7 +898,7 @@
           <label class="admin__label"><span>MESSAGE</span><textarea class="field field--area" id="n-message" rows="4" placeholder="What is new on the site."></textarea></label>
           <label class="admin__label"><span>LINK</span><input class="field" id="n-link" placeholder="https://zainverse-vault-yhxvdh.freebuff.site" /></label>
           <div class="admin__actions">
-            <button class="btn btn--big" type="submit" id="admin-send-mail">SEND TO SUBSCRIBERS</button>
+            <button class="btn btn--big" type="button" id="admin-send-mail">SEND TO SUBSCRIBERS</button>
             <p class="admin__message" id="news-message"></p>
           </div>
         </section>
@@ -932,7 +932,7 @@
               <span>TAGS (COMMA SEPARATED)</span>
               <input class="field" id="f-tags" placeholder="Premiere Pro, Presets, Milestone" />
             </label>
-            <label class="admin__label">
+            <label class="admin__check">
               <input type="checkbox" id="f-exclusive" />
               <span>Featured exclusive (big section after the hero)</span>
             </label>
