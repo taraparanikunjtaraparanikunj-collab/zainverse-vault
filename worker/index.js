@@ -1036,6 +1036,7 @@ async function handleApi(request, env, url) {
       'siteName', 'logoUrl', 'faviconUrl',
       'sceneSky', 'sceneWater', 'characterOn', 'brandTagline',
       'animSections', 'animTransitions', 'cursorStyle', 'cursorImage',
+      'scrollEmoji', 'scrollEmojiUrl',
       'subscribePopup', 'subscribeText', 'offerBarOn', 'lowFx', 'mailOnProduct', 'skinUrl', 'discordUrl', 'reviewTitle',
     ];
     let saved = 0;

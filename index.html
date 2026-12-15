@@ -787,8 +787,9 @@
             <label class="admin__label"><span>MOUSE POINTER</span>
               <select class="field" id="s-cursor">
                 <option value="pickaxe">MINECRAFT PICKAXE</option>
-                <option value="block">GRASS BLOCK</option>
                 <option value="sword">MINECRAFT SWORD</option>
+                <option value="block">GRASS BLOCK</option>
+                <option value="logo">MINECRAFT LOGO</option>
                 <option value="none">NORMAL POINTER</option>
               </select>
             </label>
@@ -798,6 +799,27 @@
           </div>
           <label class="btn btn--ghost btn--ghost-dark">UPLOAD POINTER IMAGE
             <input type="file" id="s-cursor-file" accept="image/png" hidden />
+          </label>
+
+          <div class="admin__fileshead"><span>SCROLLBAR ICON</span></div>
+          <div class="admin__grid">
+            <label class="admin__label"><span>ICON ON THE SCROLLBAR</span>
+              <select class="field" id="s-scroll-emoji">
+                <option value="creeper">CREEPER</option>
+                <option value="grass">GRASS BLOCK</option>
+                <option value="diamond">DIAMOND</option>
+                <option value="tnt">TNT</option>
+                <option value="pickaxe">PICKAXE</option>
+                <option value="sword">SWORD</option>
+                <option value="none">NONE</option>
+              </select>
+            </label>
+            <label class="admin__label"><span>YOUR OWN ICON (PNG OR JPG)</span>
+              <input class="field" id="s-scroll-emoji-url" placeholder="upload or paste an image link" />
+            </label>
+          </div>
+          <label class="btn btn--ghost btn--ghost-dark">UPLOAD SCROLLBAR ICON
+            <input type="file" id="s-scroll-emoji-file" accept="image/png,image/jpeg,image/webp" hidden />
           </label>
 
           <div class="admin__fileshead"><span>CHARACTER SKIN</span></div>

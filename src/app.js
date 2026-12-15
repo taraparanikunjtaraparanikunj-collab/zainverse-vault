@@ -67,6 +67,8 @@ const SETTING_DEFAULTS = {
   animTransitions: '1',
   cursorStyle: 'pickaxe',
   cursorImage: '',
+  scrollEmoji: 'creeper',
+  scrollEmojiUrl: '',
   subscribePopup: '1',
   offerBarOn: '1',
   subscribeText:
@@ -98,11 +100,55 @@ const CURSOR_LOGOS = {
     ),
 };
 
-function applyCursor(style, image) {
+const SVG = (body) =>
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E" +
+  body +
+  '%3C/svg%3E';
+
+/* pixel icons shown on the scrollbar track (top and bottom) */
+const SCROLL_EMOJI = {
+  creeper: SVG(
+    "%3Crect width='16' height='16' fill='%2357a83a'/%3E%3Crect x='2' y='2' width='4' height='4' fill='%230e0e0e'/%3E%3Crect x='10' y='2' width='4' height='4' fill='%230e0e0e'/%3E%3Crect x='6' y='6' width='4' height='2' fill='%230e0e0e'/%3E%3Crect x='4' y='8' width='8' height='2' fill='%230e0e0e'/%3E%3Crect x='4' y='10' width='8' height='2' fill='%230e0e0e'/%3E%3Crect x='4' y='12' width='2' height='2' fill='%230e0e0e'/%3E%3Crect x='10' y='12' width='2' height='2' fill='%230e0e0e'/%3E"
+  ),
+  grass: SVG(
+    "%3Crect width='16' height='16' fill='%238a5a2b'/%3E%3Crect width='16' height='5' fill='%2357a83a'/%3E%3Crect y='5' width='16' height='2' fill='%233f7d2a'/%3E%3Crect x='3' y='9' width='3' height='3' fill='%236d4520'/%3E%3Crect x='10' y='11' width='3' height='3' fill='%236d4520'/%3E"
+  ),
+  diamond: SVG(
+    "%3Crect x='6' y='2' width='4' height='2' fill='%2367e8f9'/%3E%3Crect x='4' y='4' width='8' height='2' fill='%2367e8f9'/%3E%3Crect x='2' y='6' width='12' height='4' fill='%2367e8f9'/%3E%3Crect x='4' y='10' width='8' height='2' fill='%2367e8f9'/%3E%3Crect x='6' y='12' width='4' height='2' fill='%2367e8f9'/%3E%3Crect x='5' y='6' width='2' height='2' fill='%23d8fbff'/%3E%3Crect x='11' y='8' width='2' height='2' fill='%2322a5c4'/%3E"
+  ),
+  tnt: SVG(
+    "%3Crect width='16' height='16' fill='%23d63a2f'/%3E%3Crect y='4' width='16' height='1' fill='%230e0e0e'/%3E%3Crect y='5' width='16' height='6' fill='%23e9e3d5'/%3E%3Crect y='11' width='16' height='1' fill='%230e0e0e'/%3E%3Crect x='3' y='7' width='2' height='2' fill='%230e0e0e'/%3E%3Crect x='7' y='7' width='2' height='2' fill='%230e0e0e'/%3E%3Crect x='11' y='7' width='2' height='2' fill='%230e0e0e'/%3E"
+  ),
+  pickaxe: CURSOR_LOGOS.pickaxe,
+  sword: CURSOR_LOGOS.sword,
+};
+
+function applyScrollEmoji(style, image) {
+  const root = document.documentElement;
+  if (image) {
+    root.style.setProperty('--scroll-emoji', `url("${image}")`);
+    return;
+  }
+  if (!style || style === 'none') {
+    root.style.setProperty('--scroll-emoji', 'none');
+    return;
+  }
+  root.style.setProperty(
+    '--scroll-emoji',
+    `url("${SCROLL_EMOJI[style] || SCROLL_EMOJI.creeper}")`
+  );
+}
+
+function applyCursor(style, image, logoUrl) {
   const root = document.documentElement;
   if (image) {
     root.style.setProperty('--cursor-logo', `url("${image}")`);
     root.dataset.cursor = 'custom';
+    return;
+  }
+  if (style === 'logo') {
+    root.style.setProperty('--cursor-logo', `url("${logoUrl || '/brand/avatar.jpg'}")`);
+    root.dataset.cursor = 'logo';
     return;
   }
   const logo = CURSOR_LOGOS[style];
@@ -209,7 +255,8 @@ function applyEffects(settings) {
   if (!sections) {
     $$('[data-reveal]').forEach((el) => el.classList.add('is-in'));
   }
-  applyCursor(settings.cursorStyle || 'pickaxe', settings.cursorImage || '');
+  applyCursor(settings.cursorStyle || 'pickaxe', settings.cursorImage || '', settings.logoUrl || '');
+  applyScrollEmoji(settings.scrollEmoji || 'creeper', settings.scrollEmojiUrl || '');
   setupPopup(settings.subscribePopup !== '0', settings.subscribeText);
 }
 
@@ -345,6 +392,8 @@ function fillSettingsForm(settings) {
   val('s-popup-text', settings.subscribeText);
   val('s-cursor-image', settings.cursorImage);
   val('s-cursor', settings.cursorStyle || 'pickaxe');
+  val('s-scroll-emoji', settings.scrollEmoji || 'creeper');
+  val('s-scroll-emoji-url', settings.scrollEmojiUrl || '');
   val('s-discord', settings.discordUrl || DISCORD);
   val('s-sitename', settings.siteName || 'ZAINVERSE');
   val('s-logo-url', settings.logoUrl || '');
@@ -401,6 +450,8 @@ async function saveSettings() {
     subscribeText: gv('s-popup-text'),
     cursorStyle: gv('s-cursor') || 'pickaxe',
     cursorImage: gv('s-cursor-image').trim(),
+    scrollEmoji: gv('s-scroll-emoji') || 'creeper',
+    scrollEmojiUrl: gv('s-scroll-emoji-url').trim(),
     discordUrl: gv('s-discord').trim() || DISCORD,
     siteName: gv('s-sitename').trim() || 'ZAINVERSE',
     logoUrl: gv('s-logo-url').trim(),
@@ -1578,7 +1629,10 @@ function wire() {
   );
   $('#admin-save-settings')?.addEventListener('click', saveSettings);
   $('#s-cursor-file')?.addEventListener('change', (e) =>
-    uploadImage(e.target.files[0], '#s-cursor-image', '#s-banner-preview', '#admin-settings-message')
+    uploadImage(e.target.files[0], '#s-cursor-image', null, '#admin-settings-message')
+  );
+  $('#s-scroll-emoji-file')?.addEventListener('change', (e) =>
+    uploadImage(e.target.files[0], '#s-scroll-emoji-url', null, '#admin-settings-message')
   );
   $('#admin-send-mail')?.addEventListener('click', sendMail);
   $('#s-skin-file')?.addEventListener('change', (e) => uploadSkin(e.target.files[0]));
