@@ -971,6 +971,14 @@ function offerText(offer) {
   return bits.filter(Boolean).join(' · ');
 }
 
+function sizeOfferBar(bar) {
+  if (!bar) return;
+  document.documentElement.style.setProperty(
+    '--offer-h',
+    Math.round(bar.getBoundingClientRect().height) + 'px'
+  );
+}
+
 function renderOfferBar(offers) {
   const bar = document.getElementById('offer-bar');
   const offer = offers[0];
@@ -984,24 +992,32 @@ function renderOfferBar(offers) {
   code.hidden = !offer.code;
   bar.hidden = false;
   document.body.classList.add('has-offer');
-  const sizeBar = () => {
-    document.documentElement.style.setProperty(
-      '--offer-h',
-      Math.round(bar.getBoundingClientRect().height) + 'px'
-    );
-  };
-  sizeBar();
+  sizeOfferBar(bar);
+  // The bar changes height (shrink, wrap, font load). Follow its real size so
+  // the nav always sits right under it, with no gap.
+  if (!renderOfferBar.observer && 'ResizeObserver' in window) {
+    renderOfferBar.observer = new ResizeObserver(() => {
+      const current = document.getElementById('offer-bar');
+      if (current && !current.hidden) sizeOfferBar(current);
+    });
+    renderOfferBar.observer.observe(bar);
+  }
   window.clearTimeout(renderOfferBar.timer);
   renderOfferBar.timer = window.setTimeout(() => {
     bar.classList.add('is-small');
-    sizeBar();
+    sizeOfferBar(bar);
+    window.setTimeout(() => sizeOfferBar(bar), 450);
   }, 2500);
 
-  document.getElementById('offer-bar-x')?.addEventListener('click', () => {
-    bar.hidden = true;
-    document.body.classList.remove('has-offer');
-    sessionStorage.setItem('zv_offer_closed', '1');
-  });
+  const closeBtn = document.getElementById('offer-bar-x');
+  if (closeBtn && !closeBtn.dataset.wired) {
+    closeBtn.dataset.wired = '1';
+    closeBtn.addEventListener('click', () => {
+      bar.hidden = true;
+      document.body.classList.remove('has-offer');
+      sessionStorage.setItem('zv_offer_closed', '1');
+    });
+  }
 }
 
 function otherPopupOpen(id) {
@@ -1039,19 +1055,14 @@ function showOfferPopup(offer) {
 
 window.addEventListener('resize', () => {
   const bar = document.getElementById('offer-bar');
-  if (bar && !bar.hidden) {
-    document.documentElement.style.setProperty(
-      '--offer-h',
-      Math.round(bar.getBoundingClientRect().height) + 'px'
-    );
-  }
+  if (bar && !bar.hidden) sizeOfferBar(bar);
 });
 
 async function loadOffers() {
   try {
     const data = await api('/api/offers');
     const offers = data.offers || [];
-    if (state.settings.offerBarOn === '0') {
+    if (state.settings.offerBarOn === '0' || !offers.length) {
       const bar = document.getElementById('offer-bar');
       if (bar) bar.hidden = true;
       document.body.classList.remove('has-offer');
