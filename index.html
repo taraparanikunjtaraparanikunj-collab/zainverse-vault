@@ -678,7 +678,10 @@
     <section class="admin" id="admin" hidden>
       <header class="admin__bar">
         <span class="admin__logo">ZAINVERSE <b>/ ADMIN</b></span>
-        <button class="btn btn--ghost btn--ghost-dark" id="admin-logout">SIGN OUT</button>
+        <div class="admin__bar-actions">
+          <button class="btn btn--ghost btn--ghost-dark" id="admin-view-site" type="button">VIEW SITE</button>
+          <button class="btn btn--ghost btn--ghost-dark" id="admin-logout" type="button">SIGN OUT</button>
+        </div>
       </header>
 
       <div class="admin__auth" id="admin-auth" hidden>
@@ -693,7 +696,17 @@
       </div>
 
       <div class="admin__app" id="admin-app" hidden>
-        <aside class="admin__side">
+        <nav class="admin__tabs" id="admin-tabs" aria-label="Dashboard sections">
+          <button class="admin__tab is-on" type="button" data-tab="products">PRODUCTS</button>
+          <button class="admin__tab" type="button" data-tab="settings">SITE SETTINGS</button>
+          <button class="admin__tab" type="button" data-tab="offers">OFFERS</button>
+          <button class="admin__tab" type="button" data-tab="faq">FAQ</button>
+          <button class="admin__tab" type="button" data-tab="reviews">REVIEWS</button>
+          <button class="admin__tab" type="button" data-tab="email">EMAIL</button>
+          <button class="admin__tab" type="button" data-tab="ai">ASK AI</button>
+        </nav>
+
+        <aside class="admin__side" data-pane="products">
           <div class="admin__sidehead">
             <span>PRODUCTS</span>
             <button class="admin__new" id="admin-new">+ NEW</button>
@@ -701,7 +714,7 @@
           <div class="admin__list" id="admin-list"></div>
         </aside>
 
-        <section class="admin__settings" id="admin-settings">
+        <section class="admin__settings" id="admin-settings" data-pane="settings" hidden>
           <h2 class="admin__formtitle">SITE SETTINGS</h2>
           <p class="admin__note">Change the words, the banner and the 3D background. Save, then look at the site.</p>
 
@@ -835,7 +848,7 @@
           </div>
         </section>
 
-                <section class="admin__settings" id="admin-ai">
+                <section class="admin__settings" id="admin-ai" data-pane="ai" hidden>
           <h2 class="admin__formtitle">ASK AI</h2>
           <p class="admin__note">
             Type an order. Example: "add Holi offer for 5 days" or "faq: How do I open a pack? | Click the card."
@@ -848,7 +861,7 @@
           </div>
         </section>
 
-        <section class="admin__settings" id="admin-offers">
+        <section class="admin__settings" id="admin-offers" data-pane="offers" hidden>
           <h2 class="admin__formtitle">FESTIVAL OFFERS</h2>
           <div class="admin__grid">
             <label class="admin__label"><span>TITLE</span><input class="field" id="o-title" placeholder="DIWALI SALE" /></label>
@@ -871,7 +884,7 @@
           <div id="o-list"></div>
         </section>
 
-        <section class="admin__settings" id="admin-faq">
+        <section class="admin__settings" id="admin-faq" data-pane="faq" hidden>
           <h2 class="admin__formtitle">FAQ</h2>
           <label class="admin__label"><span>QUESTION</span><input class="field" id="f-q" /></label>
           <label class="admin__label"><span>ANSWER</span><textarea class="field field--area" id="f-a" rows="2"></textarea></label>
@@ -883,13 +896,13 @@
           <div id="f-list"></div>
         </section>
 
-        <section class="admin__settings" id="admin-reviews">
+        <section class="admin__settings" id="admin-reviews" data-pane="reviews" hidden>
           <h2 class="admin__formtitle">REVIEWS</h2>
           <p class="admin__note">New reviews wait here. Press SHOW to put one on the site.</p>
           <div id="r-list"></div>
         </section>
 
-<section class="admin__settings" id="admin-news">
+<section class="admin__settings" id="admin-news" data-pane="email" hidden>
           <h2 class="admin__formtitle">EMAIL UPDATES</h2>
           <p class="admin__note" id="news-count">0 subscribers</p>
           <p class="admin__note" id="news-state"></p>
@@ -903,7 +916,7 @@
           </div>
         </section>
 
-        <form class="admin__form" id="admin-form">
+        <form class="admin__form" id="admin-form" data-pane="products">
           <h2 class="admin__formtitle" id="admin-form-title">NEW PRODUCT</h2>
 
           <div class="admin__grid">

@@ -783,6 +783,47 @@ body.is-locked {
   align-items: start;
 }
 
+.admin__tabs {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 3px solid var(--ink);
+}
+
+.admin__tab {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 10px 14px;
+  border: 3px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.admin__tab:hover {
+  background: var(--lime);
+}
+
+.admin__tab.is-on {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.admin__bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+[data-pane][hidden] {
+  display: none !important;
+}
+
 .admin__side {
   border: 3px solid var(--ink);
   background: var(--paper);
@@ -1179,19 +1220,19 @@ body.is-locked {
   background: var(--paper-2);
   box-shadow: 10px 10px 0 rgba(14, 14, 14, 0.12);
   grid-column: 2;
-  grid-row: auto;
+  grid-row: 2;
   align-content: start;
 }
 
 .admin__side {
   grid-column: 1;
-  grid-row: 1 / span 3;
+  grid-row: 2;
   align-self: start;
 }
 
 .admin__form {
   grid-column: 2;
-  grid-row: auto;
+  grid-row: 2;
 }
 
 .admin__settings .admin__note {

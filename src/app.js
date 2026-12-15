@@ -140,7 +140,7 @@ function setupPopup(enabled, text) {
     return;
   }
   if (sessionStorage.getItem('zv_sub_seen')) return;
-  window.clearTimeout(setupPopup.timer);
+  if (setupPopup.timer) return;
   setupPopup.timer = window.setTimeout(() => openPopup(false), 11000);
 }
 
@@ -650,6 +650,19 @@ function showAdmin(on) {
   if (bar) bar.hidden = on || bar.hidden;
 }
 
+function openAdminTab(name) {
+  const app = document.getElementById('admin-app');
+  if (!app) return;
+  app.querySelectorAll('[data-pane]').forEach((el) => {
+    el.hidden = el.dataset.pane !== name;
+  });
+  document.querySelectorAll('#admin-tabs .admin__tab').forEach((tab) => {
+    tab.classList.toggle('is-on', tab.dataset.tab === name);
+  });
+  const admin = document.getElementById('admin');
+  if (admin) admin.scrollTo({ top: 0, behavior: 'auto' });
+}
+
 async function bootAdmin() {
   const status = await api('/api/admin/status').catch(() => ({ hasPassword: false }));
   state.signedIn = status.signedIn;
@@ -674,7 +687,9 @@ async function bootAdmin() {
     loadFaqAdmin();
     loadReviewsAdmin();
     if (!$('.filerow')) newForm();
+    if (state.products.length && !state.editing) editProduct(state.products[0].id);
     fillSettingsForm(state.settings);
+    openAdminTab('products');
   }
 }
 
@@ -1364,6 +1379,31 @@ async function loadPublic() {
   renderDropbar();
 }
 
+/* Pull the newest data from the server into the page. */
+async function refreshPublic() {
+  await loadSettings();
+  await loadPublic();
+  await loadOffers();
+  await loadFaq();
+  await loadReviews();
+}
+
+let lastAutoRefresh = 0;
+async function autoRefresh() {
+  const admin = document.getElementById('admin');
+  if (admin && !admin.hidden) return;
+  const modal = document.getElementById('modal');
+  if (modal && !modal.hidden) return;
+  if (Date.now() - lastAutoRefresh < 3000) return;
+  lastAutoRefresh = Date.now();
+  await refreshPublic();
+}
+
+window.addEventListener('focus', () => { autoRefresh(); });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) autoRefresh();
+});
+
 function observeReveals(root) {
   if (!('IntersectionObserver' in window)) return;
   const io = new IntersectionObserver(
@@ -1431,7 +1471,20 @@ function wire() {
     showAdmin(false);
     (location.hash = '#top'), location.reload();
   });
-  $('#admin-new')?.addEventListener('click', newForm);
+  $('#admin-new')?.addEventListener('click', () => {
+    newForm();
+    openAdminTab('products');
+    if (window.matchMedia('(max-width: 900px)').matches) {
+      $('#admin-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  });
+  $('#admin-view-site')?.addEventListener('click', () => {
+    location.hash = '#top';
+  });
+  $('#admin-tabs')?.addEventListener('click', (e) => {
+    const tab = e.target.closest('.admin__tab');
+    if (tab) openAdminTab(tab.dataset.tab);
+  });
   $('#admin-delete')?.addEventListener('click', deleteProduct);
   $('#f-image-file')?.addEventListener('change', (e) => uploadImage(e.target.files[0]));
   $('#s-banner-file')?.addEventListener('change', (e) =>
@@ -1500,7 +1553,14 @@ function wire() {
   });
   $('#admin-list')?.addEventListener('click', (e) => {
     const item = e.target.closest('[data-edit]');
-    if (item) editProduct(item.dataset.edit);
+    if (item) {
+      editProduct(item.dataset.edit);
+      if (window.matchMedia('(max-width: 900px)').matches) {
+        $('#admin-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        document.getElementById('admin')?.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
   });
   $('#f-files')?.addEventListener('click', (e) => {
     if (e.target.closest('[data-remove-file]')) {
