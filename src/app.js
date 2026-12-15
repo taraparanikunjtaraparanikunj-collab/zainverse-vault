@@ -375,6 +375,7 @@ async function loadSettings() {
 
 async function saveSettings() {
   const message = document.getElementById('admin-settings-message');
+  const btn = document.getElementById('admin-save-settings');
   const g = (id) => document.getElementById(id);
   const gv = (id) => (g(id)?.value ?? '');
   const gc = (id) => (g(id)?.checked ? '1' : '0');
@@ -396,6 +397,7 @@ async function saveSettings() {
     subscribePopup: gc('s-popup'),
     offerBarOn: gc('s-offerbar'),
     lowFx: gc('s-lowfx'),
+    mailOnProduct: gc('s-mail-product'),
     subscribeText: gv('s-popup-text'),
     cursorStyle: gv('s-cursor') || 'pickaxe',
     cursorImage: gv('s-cursor-image').trim(),
@@ -404,14 +406,19 @@ async function saveSettings() {
     logoUrl: gv('s-logo-url').trim(),
     faviconUrl: gv('s-favicon-url').trim(),
   };
+  if (btn) btn.disabled = true;
+  message.textContent = 'Saving…';
   try {
     await api('/api/admin/settings', { method: 'PUT', body: JSON.stringify(body) });
     state.settings = { ...state.settings, ...body };
     applySettings(state.settings);
+    fillSettingsForm(state.settings);
     await loadOffers();
     message.textContent = 'Saved. The site is updated.';
   } catch (error) {
-    message.textContent = error.message;
+    message.textContent = 'Not saved: ' + error.message;
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 
@@ -885,6 +892,9 @@ async function saveProduct(event) {
     return;
   }
   const wasEditing = !!state.editing;
+  const publishBtn = event.submitter || $('#admin-form button[type="submit"]');
+  if (publishBtn) publishBtn.disabled = true;
+  message.textContent = 'Saving…';
   try {
     if (wasEditing) {
       await api(`/api/admin/products/${state.editing.id}`, {
@@ -902,7 +912,9 @@ async function saveProduct(event) {
       ? 'Saved. The site is updated.'
       : 'Published. It is live on the site now.';
   } catch (error) {
-    message.textContent = error.message;
+    message.textContent = 'Not saved: ' + error.message;
+  } finally {
+    if (publishBtn) publishBtn.disabled = false;
   }
 }
 
@@ -1214,6 +1226,7 @@ async function saveOffer() {
     msg.textContent = 'Give the offer a title.';
     return;
   }
+  msg.textContent = 'Saving…';
   try {
     await api('/api/admin/offers', { method: 'POST', body: JSON.stringify(body) });
     msg.textContent = 'Offer added.';
@@ -1252,6 +1265,7 @@ async function saveFaq() {
     msg.textContent = 'Add a question and an answer.';
     return;
   }
+  msg.textContent = 'Saving…';
   try {
     await api('/api/admin/faq', { method: 'POST', body: JSON.stringify({ q, a }) });
     document.getElementById('f-q').value = '';
@@ -1403,6 +1417,10 @@ window.addEventListener('focus', () => { autoRefresh(); });
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) autoRefresh();
 });
+// Keep an open page in step with admin changes, even without a reload.
+window.setInterval(() => {
+  if (!document.hidden) autoRefresh();
+}, 20000);
 
 function observeReveals(root) {
   if (!('IntersectionObserver' in window)) return;

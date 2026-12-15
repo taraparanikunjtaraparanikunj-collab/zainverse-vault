@@ -983,19 +983,21 @@ async function handleApi(request, env, url) {
       'siteName', 'logoUrl', 'faviconUrl',
       'sceneSky', 'sceneWater', 'characterOn', 'brandTagline',
       'animSections', 'animTransitions', 'cursorStyle', 'cursorImage',
-      'subscribePopup', 'subscribeText', 'lowFx', 'mailOnProduct', 'skinUrl', 'discordUrl', 'reviewTitle',
+      'subscribePopup', 'subscribeText', 'offerBarOn', 'lowFx', 'mailOnProduct', 'skinUrl', 'discordUrl', 'reviewTitle',
     ];
     let saved = 0;
+    const stmts = [];
     for (const key of allowed) {
       if (!(key in body)) continue;
       const value = String(body[key]).slice(0, 600);
-      await env.DB.prepare(
-        'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
-      )
-        .bind(key, value)
-        .run();
+      stmts.push(
+        env.DB.prepare(
+          'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
+        ).bind(key, value)
+      );
       saved++;
     }
+    if (stmts.length) await env.DB.batch(stmts);
     return json({ ok: true, saved });
   }
 

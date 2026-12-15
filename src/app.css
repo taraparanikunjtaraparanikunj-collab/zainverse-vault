@@ -831,6 +831,11 @@ body.is-locked {
   gap: 10px;
 }
 
+.admin .btn:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+
 [data-pane][hidden] {
   display: none !important;
 }
